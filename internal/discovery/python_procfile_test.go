@@ -86,3 +86,42 @@ func TestProcfileWarnsAboutDollarPort(t *testing.T) {
 		t.Fatalf("warnings: %v", res.Warnings)
 	}
 }
+
+// Found by dogfooding: a Hono app on @hono/node-server had no port, so it got no
+// health probe. serve(app) defaults to 3000.
+func TestHonoOnNodeGetsTheServerDefaultPort(t *testing.T) {
+	got, _ := view(t, map[string]string{
+		"package.json": `{"name":"bot","scripts":{"dev":"tsx watch src/index.ts"},"dependencies":{"hono":"^4","@hono/node-server":"^1"}}`,
+	})
+	if len(got) != 1 || got[0].port != 3000 || got[0].fw != "hono" {
+		t.Fatalf("%+v", got)
+	}
+	// An explicit port in the script still wins.
+	got, _ = view(t, map[string]string{
+		"package.json": `{"name":"bot","scripts":{"dev":"tsx watch src/index.ts --port 4100"},"dependencies":{"hono":"^4","@hono/node-server":"^1"}}`,
+	})
+	if got[0].port != 4100 {
+		t.Fatalf("the script's port should win: %+v", got)
+	}
+}
+
+func TestStaticSiteGetsAHintNotAGuess(t *testing.T) {
+	res := scan(t, tree(t, map[string]string{"index.html": "<h1>hi</h1>", "style.css": "body{}"}))
+	if len(res.Candidates) != 0 {
+		t.Fatalf("Kestrel must not invent a server: %+v", res.Candidates)
+	}
+	found := false
+	for _, w := range res.Warnings {
+		found = found || strings.Contains(w, "static site")
+	}
+	if !found {
+		t.Fatalf("warnings: %v", res.Warnings)
+	}
+	// A real service next to an index.html gets no such hint.
+	res = scan(t, tree(t, map[string]string{"index.html": "x", "package.json": `{"name":"a","scripts":{"dev":"vite"},"devDependencies":{"vite":"^5"}}`}))
+	for _, w := range res.Warnings {
+		if strings.Contains(w, "static site") {
+			t.Fatalf("unexpected hint: %v", res.Warnings)
+		}
+	}
+}

@@ -123,6 +123,10 @@ func Scan(ctx context.Context, opts Options) (*api.InspectResult, error) {
 	for _, w := range portClashWarnings(cands) {
 		s.warnf("%s", w)
 	}
+	if len(cands) == 0 && s.has("index.html") {
+		// Kestrel doesn't invent a server command, but it can say what it saw.
+		s.warnf("index.html found but no server to run: this looks like a static site. Add a service by hand, for example `python3 -m http.server 8080`, in kestrel.yaml")
+	}
 	return &api.InspectResult{
 		SchemaVersion: api.SchemaVersion,
 		Root:          root,

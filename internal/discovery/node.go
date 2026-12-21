@@ -160,6 +160,11 @@ func (s *scanner) analyzeNode(dir string) []*candidate {
 		}
 		c.offerPort(fw.port, conf, api.Source{File: file, Line: lineOf(raw, `"`+fw.dep+`"`), Note: fw.name + " default port"})
 	}
+	// Hono on Node: serve(app) listens on 3000 unless told otherwise. The port is
+	// often read from config at run time, so this is only a low-confidence guess.
+	if _, ok := allDeps["@hono/node-server"]; ok && c.Port == nil {
+		c.offerPort(3000, api.ConfidenceLow, api.Source{File: file, Line: lineOf(raw, `"@hono/node-server"`), Note: "@hono/node-server default port"})
+	}
 	if pkg.Proxy != "" {
 		c.needLocalhostURLs([]byte(pkg.Proxy), file)
 		for i := range c.needs {
