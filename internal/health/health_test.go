@@ -184,3 +184,27 @@ func TestShortNetErrWithoutAddress(t *testing.T) {
 		t.Fatalf("got %q", got)
 	}
 }
+
+func TestLocalPort(t *testing.T) {
+	for _, tt := range []struct {
+		h    config.Health
+		host string
+		port int
+		ok   bool
+	}{
+		{config.Health{Type: config.HealthHTTP, URL: "http://localhost:5173/"}, "127.0.0.1", 5173, true},
+		{config.Health{Type: config.HealthTCP, Address: "0.0.0.0:8080"}, "127.0.0.1", 8080, true},
+		{config.Health{Type: config.HealthTCP, Address: "127.0.0.2:9"}, "127.0.0.2", 9, true},
+		{config.Health{Type: config.HealthHTTP, URL: "https://api.example.com:443/"}, "", 0, false},
+		{config.Health{Type: config.HealthHTTP, URL: "http://localhost/"}, "", 0, false}, // no explicit port
+		{config.Health{Type: config.HealthProcess}, "", 0, false},
+	} {
+		h, p, ok := LocalPort(&tt.h)
+		if h != tt.host || p != tt.port || ok != tt.ok {
+			t.Errorf("%+v -> %q %d %v", tt.h, h, p, ok)
+		}
+	}
+	if _, _, ok := LocalPort(nil); ok {
+		t.Error("nil health")
+	}
+}

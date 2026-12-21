@@ -753,7 +753,7 @@ func TestUnrecognizedOutputPrefersTheHeadlineOverTrailingAdvice(t *testing.T) {
 	s := newStream()
 	s.started(0, "npm")
 	for i, m := range []string{
-		`npm error Missing script: "nope"`, "npm error", "npm error To see a list of scripts, run:", "npm error   npm run",
+		`npm error unexpected failure while resolving "nope"`, "npm error", "npm error To see a list of scripts, run:", "npm error   npm run",
 		"npm error A complete log of this run can be found in: /home/u/.npm/_logs/2026-11-12.log",
 	} {
 		s.line(100+i, "npm", m)
@@ -761,7 +761,7 @@ func TestUnrecognizedOutputPrefersTheHeadlineOverTrailingAdvice(t *testing.T) {
 	}
 	s.crash(200, "npm", 1)
 	top := diagnose(t, api.Topology{}, s)[0].Hypotheses[0]
-	if !strings.Contains(top.Title, `its last output: npm error Missing script: "nope"`) {
+	if !strings.Contains(top.Title, `its last output: npm error unexpected failure while resolving "nope"`) {
 		t.Errorf("title: %q", top.Title)
 	}
 	// The headline and the last two lines are cited, not every line.
@@ -904,5 +904,22 @@ func TestDependentRefusedConnectionStillBlamesDependencyAndK003StaysQuiet(t *tes
 		if h.RuleID == "K003-crash-after-start" && h.Services[0] == "api" {
 			t.Fatalf("K003 competes for the downstream symptom: %s", ruleIDs(d))
 		}
+	}
+}
+
+// Found by dogfooding: a mistyped script made `npm run devv` print "Missing
+// script" and then "Did you mean this?"; the headline quoted the advice. The
+// reason is recognized now (P047), so it is the cause, with high confidence.
+func TestMissingNpmScriptIsTheCause(t *testing.T) {
+	s := newStream()
+	s.started(0, "typo")
+	for i, m := range []string{`npm error Missing script: "devv"`, "npm error", "npm error Did you mean this?", `npm error   npm run dev # run the "dev" package script`} {
+		s.line(100+i, "typo", m)
+		s.evs[len(s.evs)-1].Source = api.SourceStderr
+	}
+	s.crash(200, "typo", 1)
+	top := diagnose(t, api.Topology{}, s)[0].Hypotheses[0]
+	if !strings.Contains(top.Title, `Missing script: "devv"`) || strings.Contains(top.Title, "Did you mean") || top.Confidence.Level != api.ConfidenceHigh {
+		t.Errorf("title %q, confidence %+v", top.Title, top.Confidence)
 	}
 }

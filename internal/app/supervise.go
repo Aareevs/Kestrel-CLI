@@ -309,6 +309,16 @@ func (a *App) supervise(ctx context.Context, mode string, specs []process.Servic
 		StopGrace:    o.StopGrace,
 		ExitWhenDone: exitWhenDone,
 		OnChange:     func() { state.update(sup.Status()) },
+		PortHolder: func(ctx context.Context, port int) string {
+			h, ok := portholder.Lookup(ctx, port)
+			switch {
+			case !ok:
+				return ""
+			case h.Name != "":
+				return fmt.Sprintf("%s (pid %d)", h.Name, h.PID)
+			}
+			return fmt.Sprintf("pid %d", h.PID)
+		},
 	})
 	if err != nil {
 		if rec != nil {

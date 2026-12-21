@@ -319,6 +319,10 @@ func preflight(w io.Writer, r *api.PreflightReport, o TextOptions, gate bool) {
 	default:
 		fmt.Fprintf(w, "\n%s\n", s.Green("Ready to start."))
 	}
+	if fails > 0 {
+		fmt.Fprintf(w, "%s\n", s.Dim("Nothing was started. Fix the problems above, then: kestrel watch"))
+		return
+	}
 	fmt.Fprintf(w, "%s\n", s.Dim("Nothing was started. Next: kestrel watch"))
 }
 

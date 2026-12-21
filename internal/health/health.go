@@ -11,6 +11,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"sync"
@@ -286,4 +287,43 @@ func Once(ctx context.Context, p Prober, timeout time.Duration) Result {
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	return p.Probe(ctx)
+}
+
+// LocalPort returns the loopback address a health check probes, when it probes
+// this machine: the host ("127.0.0.1" for localhost and wildcard hosts) and the
+// port. Checks of other hosts, and process checks, say nothing about local ports.
+func LocalPort(h *config.Health) (host string, port int, ok bool) {
+	if h == nil {
+		return "", 0, false
+	}
+	var hostname, portStr string
+	switch h.Type {
+	case config.HealthHTTP:
+		u, err := url.Parse(h.URL)
+		if err != nil {
+			return "", 0, false
+		}
+		hostname, portStr = u.Hostname(), u.Port()
+		if portStr == "" {
+			return "", 0, false
+		}
+	case config.HealthTCP:
+		var err error
+		if hostname, portStr, err = net.SplitHostPort(h.Address); err != nil {
+			return "", 0, false
+		}
+	default:
+		return "", 0, false
+	}
+	port, err := strconv.Atoi(portStr)
+	if err != nil || port <= 0 || port > 65535 {
+		return "", 0, false
+	}
+	switch {
+	case hostname == "localhost" || hostname == "0.0.0.0" || hostname == "::" || hostname == "[::]":
+		return "127.0.0.1", port, true
+	case hostname == "::1" || strings.HasPrefix(hostname, "127."):
+		return hostname, port, true
+	}
+	return "", 0, false
 }
