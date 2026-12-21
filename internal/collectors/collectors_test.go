@@ -436,3 +436,35 @@ func TestCollectorSummarizesLongRepeatsPeriodically(t *testing.T) {
 		}
 	}
 }
+
+// Enrich runs only for a port bind failure that names a port, and what it adds
+// reaches the sink; ordinary lines are untouched.
+func TestEnrichRunsOnlyForPortBindFailures(t *testing.T) {
+	var mu sync.Mutex
+	var got []api.Event
+	var calls int
+	c := New(events.NewStamper(nil), SinkFunc(func(e api.Event) { mu.Lock(); got = append(got, e); mu.Unlock() }), Options{
+		Enrich: func(ev *api.Event) { calls++; ev.Attrs.HolderPID, ev.Attrs.HolderName = 4242, "node" },
+	})
+	go c.Run()
+	in := "listening on 3000\nError: listen EADDRINUSE: address already in use 127.0.0.1:5173\n"
+	if err := c.ReadStream("api", 1, api.SourceStdout, strings.NewReader(in)); err != nil {
+		t.Fatal(err)
+	}
+	c.Close()
+	c.Wait()
+	if calls != 1 {
+		t.Fatalf("Enrich ran %d times, want 1", calls)
+	}
+	var bind *api.Event
+	for i := range got {
+		if got[i].Type == api.EventPortBindFailed {
+			bind = &got[i]
+		} else if got[i].Attrs.HolderPID != 0 {
+			t.Fatalf("an ordinary line was enriched: %+v", got[i])
+		}
+	}
+	if bind == nil || bind.Attrs.HolderPID != 4242 || bind.Attrs.HolderName != "node" {
+		t.Fatalf("bind failure not enriched: %+v", bind)
+	}
+}
