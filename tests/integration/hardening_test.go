@@ -207,8 +207,12 @@ func TestScenarioHLogFlood(t *testing.T) {
 		}
 	}()
 	maxKB := 0
-	deadline := time.Now().Add(8 * time.Second)
-	for time.Now().Before(deadline) {
+	// Flood for at least 8s, and keep going until the first overload event has
+	// been seen (up to 60s). A fixed 8s window was a timing assumption: on a
+	// busy machine the flood and the collector both slow down and the buffer
+	// may not fill in that time, which is the machine's pace, not a bug.
+	start := time.Now()
+	for time.Since(start) < 8*time.Second || (overloads.Load() == 0 && time.Since(start) < 60*time.Second) {
 		time.Sleep(500 * time.Millisecond)
 		if kb, err := rssKB(k.cmd.Process.Pid); err == nil {
 			maxKB = max(maxKB, kb)
