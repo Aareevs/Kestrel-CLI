@@ -125,3 +125,16 @@ func TestStaticSiteGetsAHintNotAGuess(t *testing.T) {
 		}
 	}
 }
+
+// Many machines (macOS, current Debian/Ubuntu) have only python3, so a
+// generated `python ...` command fails there with "command not found".
+func TestPythonCommandsUsePython3(t *testing.T) {
+	got, _ := view(t, map[string]string{"manage.py": "# django\n", "requirements.txt": "django\n"})
+	if len(got) != 1 || got[0].cmd != "python3 manage.py runserver" {
+		t.Fatalf("django: %+v", got)
+	}
+	got, _ = view(t, map[string]string{"main.py": "print(1)\n", "requirements.txt": "requests\n"})
+	if len(got) != 1 || got[0].cmd != "python3 main.py" {
+		t.Fatalf("entry file: %+v", got)
+	}
+}

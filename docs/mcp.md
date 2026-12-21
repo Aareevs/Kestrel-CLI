@@ -65,6 +65,7 @@ Set `KESTREL_HOME` in the server's `env` if you use a non-default data directory
 | `inspect_project` | `max_depth` | `InspectResult`: discovery's findings, each with source file:line and confidence |
 | `list_sessions` | `limit` (default 20, max 100) | `SessionList`: this project's recorded sessions, newest first, so an agent can pick a `session` id |
 | `search_events` | `query` (required), `session`, `service`, `type`, `min_severity`, `limit` (default 50, max 200) | `EventSearch`: the newest matching events, oldest first, with `truncated` when more matched |
+| `preflight` | | `PreflightReport`: whether each service could start here (commands, scripts, dependencies, ports and their holders, shared ports, env var names), without starting anything. See [preflight.md](preflight.md) |
 | `validate_config` | | `ConfigValidation`: whether `kestrel.yaml` is valid, and every problem with its line number (an error if there is no config) |
 
 `session` takes a full ID, a unique prefix, or `last` (the default: this project's latest). Each tool publishes

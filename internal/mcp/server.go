@@ -217,6 +217,13 @@ func (s *Server) register() {
 			res, _, err := a.ValidateConfig()
 			return res, err
 		})
+	tool(s, "preflight", "Preflight check",
+		"Checks, without starting anything, whether the services in kestrel.yaml can start here: each command's program exists, a package.json script it calls exists, dependencies are installed, "+
+			"ports are free (and who holds them if not: command and PID only), no two services share a port, and every ${VAR} an env value uses is set (names only, never values). "+
+			"Read-only: it never runs a service command and never signals a process.",
+		func(ctx context.Context, _ struct{}) (*api.PreflightReport, error) {
+			return a.Preflight(ctx)
+		})
 	tool(s, "get_session_summary", "Session summary",
 		"One recorded session: when it ran, its services' final state, event counts by type, and its notable events (warnings and above, lifecycle, probe changes)."+untrusted,
 		func(ctx context.Context, in SessionArg) (*api.SessionDetail, error) {

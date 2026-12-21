@@ -11,7 +11,7 @@
       "technology": "python",
       "framework": "django",
       "command": {
-        "value": "python manage.py runserver",
+        "value": "python3 manage.py runserver",
         "confidence": "high",
         "source": {
           "file": "manage.py",

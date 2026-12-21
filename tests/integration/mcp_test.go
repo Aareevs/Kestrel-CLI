@@ -19,7 +19,7 @@ import (
 )
 
 var mcpTools = []string{"get_diagnosis", "get_failure_timeline", "get_recent_errors", "get_service_status",
-	"get_session_summary", "get_verification_results", "inspect_project", "list_services", "list_sessions", "search_events", "validate_config"}
+	"get_session_summary", "get_verification_results", "inspect_project", "list_services", "list_sessions", "preflight", "search_events", "validate_config"}
 
 // connectMCP starts the real `kestrel mcp` binary and connects the official
 // SDK client to it over stdio.
@@ -325,6 +325,14 @@ func TestMCPSessionsSearchIncidentsAndConfig(t *testing.T) {
 		t.Fatalf("project has a kestrel.yaml: %s", wire)
 	} else if cv := structured[api.ConfigValidation](t, res); !cv.Valid {
 		t.Errorf("valid config reported invalid: %+v", cv)
+	}
+	// preflight: read-only, structured, and it finds a program that isn't installed
+	// without running anything.
+	os.WriteFile(filepath.Join(project, "kestrel.yaml"), []byte("version: 1\nservices:\n  - name: api\n    command: kestrel-no-such-program --serve\n"), 0o644)
+	if res, wire := call(t, cs, "preflight", nil); res.IsError {
+		t.Fatalf("preflight: %s", wire)
+	} else if pr := structured[api.PreflightReport](t, res); pr.OK || len(pr.Checks) == 0 || pr.Checks[0].Status != api.CheckFail || !strings.Contains(pr.Checks[0].Message, "kestrel-no-such-program") {
+		t.Errorf("missing program not reported: %s", wire)
 	}
 	os.WriteFile(filepath.Join(project, "kestrel.yaml"), []byte("version: 1\nservices:\n  - name: api\n    port: nope\n"), 0o644)
 	res, _ = call(t, cs, "validate_config", nil)
