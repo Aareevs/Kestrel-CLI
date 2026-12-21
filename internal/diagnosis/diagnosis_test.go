@@ -790,3 +790,54 @@ func TestStartupTimeoutDoesNotQuoteUnrelatedOutput(t *testing.T) {
 		}
 	}
 }
+
+// A Python traceback's headline is the exception on its last line, not the
+// word "Traceback".
+func TestPythonTracebackIsTitledByItsException(t *testing.T) {
+	for _, tc := range []struct{ name, last string }{
+		{"keyerror", "KeyError: 'DATABASE_URL'"},
+		{"sqlite", "sqlite3.OperationalError: unable to open database file"},
+		{"syntax", "SyntaxError: invalid syntax"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := newStream()
+			s.started(0, "app")
+			s.line(100, "app", "Traceback (most recent call last):")
+			s.line(101, "app", `  File "app.py", line 3, in <module>`)
+			s.line(102, "app", tc.last)
+			s.crash(120, "app", 1)
+			top := diagnose(t, api.Topology{Services: []api.ServiceTopology{{Name: "app"}}}, s)[0].Hypotheses[0]
+			if !strings.Contains(top.Title, tc.last[:strings.Index(tc.last, ":")]) || strings.Contains(top.Title, "Traceback") {
+				t.Fatalf("title %q should quote %q", top.Title, tc.last)
+			}
+		})
+	}
+}
+
+// uvicorn's and Flask's import failures are missing-module errors.
+func TestUvicornAndFlaskImportErrorsAreMissingModules(t *testing.T) {
+	for _, line := range []string{
+		`ERROR:    Error loading ASGI app. Could not import module "nomod".`,
+		"Error: Could not import 'nomod'.",
+	} {
+		s := newStream()
+		s.started(0, "api")
+		s.line(100, "api", line)
+		s.crash(120, "api", 1)
+		top := diagnose(t, api.Topology{Services: []api.ServiceTopology{{Name: "api"}}}, s)[0].Hypotheses[0]
+		if top.RuleID != "K006-missing-module" {
+			t.Errorf("%q -> %s %q", line, top.RuleID, top.Title)
+		}
+	}
+}
+
+// gunicorn's worker exit is not a Docker container exit.
+func TestGunicornWorkerExitIsNotAContainerExit(t *testing.T) {
+	c := events.Classify("[2026-12-21 16:51:14 +0530] [98898] [ERROR] Worker (pid:98898) exited with code 4")
+	if c.PatternID == "P041-container-exited" {
+		t.Fatal("matched the Docker pattern")
+	}
+	if c := events.Classify("api-1 exited with code 1"); c.PatternID != "P041-container-exited" {
+		t.Fatalf("a real container exit must still match: %q", c.PatternID)
+	}
+}
