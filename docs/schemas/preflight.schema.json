@@ -1,0 +1,69 @@
+{
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "description": "The version of this report format. Fields are added within a version; a change that removes or changes one bumps it.",
+      "const": 1
+    },
+    "ok": {
+      "type": "boolean",
+      "description": "false if any check failed (warnings don't count)"
+    },
+    "services": {
+      "type": "integer"
+    },
+    "checks": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/PreflightCheck"
+      }
+    }
+  },
+  "$id": "https://github.com/Aareevs/Kestrel-CLI/docs/schemas/preflight.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "PreflightCheck": {
+      "type": "object",
+      "properties": {
+        "service": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string",
+          "description": "command | script | dependencies | port | env"
+        },
+        "status": {
+          "type": "string",
+          "description": "CheckStatus is the outcome of one doctor check.",
+          "enum": [
+            "ok",
+            "warn",
+            "fail",
+            "skip"
+          ]
+        },
+        "message": {
+          "type": "string"
+        },
+        "hint": {
+          "type": "string"
+        }
+      },
+      "description": "PreflightCheck is one thing `kestrel preflight` looked at for one service.",
+      "required": [
+        "service",
+        "name",
+        "status",
+        "message"
+      ]
+    }
+  },
+  "title": "kestrel preflight --json",
+  "description": "The report `kestrel preflight --json` prints (and the MCP tool preflight returns): whether each service in kestrel.yaml could start here, checked without starting anything.",
+  "required": [
+    "schema_version",
+    "ok",
+    "services",
+    "checks"
+  ]
+}

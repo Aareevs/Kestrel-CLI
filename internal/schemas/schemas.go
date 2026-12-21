@@ -55,6 +55,9 @@ var docs = []Doc{
 	{"verify", "kestrel verify --json",
 		"The report `kestrel verify --json` prints: the checks run across the stability window, what recurred, and the verdict.",
 		reflect.TypeFor[api.VerificationReport]()},
+	{"preflight", "kestrel preflight --json",
+		"The report `kestrel preflight --json` prints (and the MCP tool preflight returns): whether each service in kestrel.yaml could start here, checked without starting anything.",
+		reflect.TypeFor[api.PreflightReport]()},
 }
 
 // stringEnums are the named string types that have a closed set of values,
@@ -69,6 +72,7 @@ var stringEnums = map[string]reflect.Type{
 	"Liveness":       reflect.TypeFor[api.Liveness](),
 	"Readiness":      reflect.TypeFor[api.Readiness](),
 	"Verdict":        reflect.TypeFor[api.Verdict](),
+	"CheckStatus":    reflect.TypeFor[api.CheckStatus](),
 }
 
 // fieldEnums are fields typed as plain string whose values are a closed set

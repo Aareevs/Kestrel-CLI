@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 
@@ -47,5 +48,24 @@ func validateSchema(t *testing.T, name, out string) {
 	}
 	if err := rs.Validate(instance); err != nil {
 		t.Errorf("output does not match docs/schemas/%s.schema.json: %v\n%.1500s", name, err, out)
+	}
+}
+
+// Real `preflight --format json` output (one failure, one pass) conforms to the
+// published schema, and the failure sets exit status 1.
+func TestPreflightOutputMatchesItsSchema(t *testing.T) {
+	home, project := t.TempDir(), t.TempDir()
+	project, _ = filepath.EvalSymlinks(project)
+	cfg := "version: 1\nservices:\n  - name: ok\n    command: sh -c 'echo hi'\n  - name: bad\n    command: kestrel-no-such-program --serve\n"
+	if err := os.WriteFile(filepath.Join(project, "kestrel.yaml"), []byte(cfg), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	code, out, errs := kestrelCmd(t, home, project, "preflight", "--format", "json")
+	if code != 1 {
+		t.Fatalf("exit %d, want 1\n%s\n%s", code, out, errs)
+	}
+	validateSchema(t, "preflight", out)
+	if !strings.Contains(out, `"status": "fail"`) && !strings.Contains(out, `"status":"fail"`) {
+		t.Errorf("no failing check in: %s", out)
 	}
 }
