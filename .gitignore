@@ -10,3 +10,5 @@ coverage.*
 /kestrel.yaml
 /.kestrel.yaml
 /docs/assets/demo/bin/
+
+# windows CI check (throwaway branch)
