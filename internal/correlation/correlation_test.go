@@ -155,6 +155,33 @@ func TestQuietGapSplitsIncidents(t *testing.T) {
 	}
 }
 
+// A crashed service is later reported "never became ready" by its probe. That
+// echo of the crash must not open a second incident.
+func TestReadinessEchoOfACrashDoesNotStartAnIncident(t *testing.T) {
+	s := newStream()
+	s.started(0, "web")
+	s.crash(100, "web", 1)
+	s.at(12000, "web", api.EventStartupTimeout, api.SeverityError, "never became ready", api.Attrs{})
+	inc := Correlate(s.evs, graph.Build(topo3, s.evs), 0)
+	if len(inc) != 1 {
+		t.Fatalf("want 1 incident, got %d", len(inc))
+	}
+}
+
+// After a restart the same event is real news again: the service came back up
+// and still isn't ready.
+func TestReadinessFailureAfterARestartIsAnIncident(t *testing.T) {
+	s := newStream()
+	s.started(0, "web")
+	s.crash(100, "web", 1)
+	s.started(30000, "web")
+	s.at(42000, "web", api.EventStartupTimeout, api.SeverityError, "never became ready", api.Attrs{})
+	inc := Correlate(s.evs, graph.Build(topo3, s.evs), 0)
+	if len(inc) != 2 {
+		t.Fatalf("want 2 incidents, got %d", len(inc))
+	}
+}
+
 func TestEarlierDownstreamFailureMakesTwoRoots(t *testing.T) {
 	// api fails first, then db: api is not explained by db (wrong order).
 	s := newStream()
