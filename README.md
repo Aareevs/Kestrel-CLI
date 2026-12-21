@@ -80,6 +80,8 @@ kestrel inspect   # or: kestrel ins
 # 2. Watch: Supervise processes in dependency order, auto-probe readiness, and isolate process trees
 kestrel watch     # or: kestrel w
 
+# (Optional) kestrel watch --preflight checks commands, ports and env first, and stops if anything would fail
+
 # 3. Diagnose: Pinpoint what broke first, rank root-cause hypotheses, and view next steps
 kestrel diagnose  # or: kestrel diag
 

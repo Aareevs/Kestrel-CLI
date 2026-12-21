@@ -72,27 +72,24 @@ var builtinPatterns = []Pattern{
 			`connection to server at "[^"]*"(?: \([^)]*\))?, port (?P<port>\d+) failed` +
 			`|could not connect to server` +
 			`|the database system is (?:starting up|shutting down|in recovery mode)` +
-			`|pq: .*?(?:connection refused|password authentication failed|database "[^"]+" does not exist)` +
-			`|FATAL:\s+(?:password authentication failed|database "[^"]+" does not exist|role "[^"]+" does not exist))`),
+			`|pq: .*?connection refused)`),
 		Match: []string{
 			`psql: error: connection to server at "localhost" (127.0.0.1), port 5432 failed: Connection refused`,
 			"could not connect to server: Connection refused",
 			`PG::ConnectionBad: connection to server at "127.0.0.1", port 5432 failed: Connection refused`,
 			"FATAL:  the database system is starting up",
-			`pq: database "orders" does not exist`,
-			`FATAL:  password authentication failed for user "app"`,
+			`pq: dial tcp 127.0.0.1:5432: connect: connection refused`,
 		},
-		NoMatch: []string{"database system is ready to accept connections"},
+		NoMatch: []string{"database system is ready to accept connections", `FATAL:  password authentication failed for user "app"`},
 	},
 	{
 		ID:          "P004-mysql-unavailable",
 		Description: "a MySQL client could not reach the server",
 		Type:        api.EventDependencyConnFailed,
 		Severity:    api.SeverityError,
-		Re:          regexp.MustCompile(`(?i)(?:can't connect to (?:local )?mysql server(?: on '(?P<target>[^']+)')?|ER_ACCESS_DENIED_ERROR|ER_BAD_DB_ERROR)`),
+		Re:          regexp.MustCompile(`(?i)can't connect to (?:local )?mysql server(?: on '(?P<target>[^']+)')?`),
 		Match: []string{
 			"ERROR 2003 (HY000): Can't connect to MySQL server on 'localhost:3306' (111)",
-			"Error: ER_ACCESS_DENIED_ERROR: Access denied for user 'root'@'localhost'",
 		},
 		NoMatch: []string{"mysqld: ready for connections."},
 	},

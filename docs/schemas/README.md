@@ -5,6 +5,7 @@
 | [`diagnose.schema.json`](diagnose.schema.json) | `kestrel diagnose --json` | the MCP tool `get_diagnosis` |
 | [`timeline.schema.json`](timeline.schema.json) | `kestrel timeline --json` | the MCP tool `get_failure_timeline` |
 | [`verify.schema.json`](verify.schema.json) | `kestrel verify --json` | |
+| [`preflight.schema.json`](preflight.schema.json) | `kestrel preflight --json` | the MCP tool `preflight` |
 
 JSON Schema draft 2020-12. `kestrel schema <name>` prints the same file from an installed binary. (The config
 file has its own: [`../kestrel.schema.json`](../kestrel.schema.json).)

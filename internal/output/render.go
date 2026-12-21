@@ -231,8 +231,24 @@ func Doctor(w io.Writer, r *api.DoctorReport, o TextOptions) {
 }
 
 // Preflight renders `kestrel preflight`.
-func Preflight(w io.Writer, r *api.PreflightReport, o TextOptions) {
+func Preflight(w io.Writer, r *api.PreflightReport, o TextOptions) { preflight(w, r, o, false) }
+
+// PreflightGate renders the result of `watch --preflight`: only the problems and
+// warnings, and a closing line that says whether watch goes on.
+func PreflightGate(w io.Writer, r *api.PreflightReport, o TextOptions) { preflight(w, r, o, true) }
+
+func preflight(w io.Writer, r *api.PreflightReport, o TextOptions, gate bool) {
 	s := o.Style
+	if gate {
+		kept := *r
+		kept.Checks = nil
+		for _, c := range r.Checks {
+			if c.Status != api.CheckOK {
+				kept.Checks = append(kept.Checks, c)
+			}
+		}
+		r = &kept
+	}
 	width := 0
 	for _, c := range r.Checks {
 		width = max(width, len(c.Service))
@@ -261,6 +277,24 @@ func Preflight(w io.Writer, r *api.PreflightReport, o TextOptions) {
 		if c.Hint != "" {
 			fmt.Fprintf(w, "  %-*s  %-12s %s\n", width, "", "", s.Dim(c.Hint))
 		}
+	}
+	if gate {
+		fails, warns := 0, 0
+		for _, c := range r.Checks {
+			switch c.Status {
+			case api.CheckFail:
+				fails++
+			case api.CheckWarn:
+				warns++
+			}
+		}
+		switch {
+		case fails > 0:
+			fmt.Fprintf(w, "\n%s\n", s.Red(fmt.Sprintf("Preflight: %d problem%s. Nothing was started.", fails, plural(fails))))
+		case warns > 0:
+			fmt.Fprintf(w, "\n%s\n", s.Yellow(fmt.Sprintf("Preflight: %d warning%s. Starting anyway.", warns, plural(warns))))
+		}
+		return
 	}
 	if len(r.Checks) == 0 {
 		fmt.Fprintf(w, "%s\n", s.Dim(fmt.Sprintf("Nothing to check: %d service(s), none with a command, port or env to look at.", r.Services)))

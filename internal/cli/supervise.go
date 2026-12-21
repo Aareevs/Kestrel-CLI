@@ -73,8 +73,9 @@ func newRunCmd(g *globals) *cobra.Command {
 
 func newWatchCmd(g *globals) *cobra.Command {
 	var (
-		grace time.Duration
-		plain bool
+		grace        time.Duration
+		plain        bool
+		runPreflight bool
 	)
 	cmd := &cobra.Command{
 		Use:     "watch [service...]",
@@ -88,11 +89,31 @@ func newWatchCmd(g *globals) *cobra.Command {
 			if err != nil {
 				return err
 			}
+			if runPreflight {
+				r, err := a.Preflight(cmd.Context(), args...)
+				if err != nil {
+					return configErr(err)
+				}
+				switch {
+				case g.json():
+					if !r.OK { // nothing on success: stdout stays the event stream
+						if err := output.WriteJSON(g.streams.Out, r); err != nil {
+							return err
+						}
+					}
+				default:
+					output.PreflightGate(g.streams.Err, r, output.TextOptions{Style: g.style, Quiet: g.quiet, Width: output.TerminalWidth(g.streams.Err)})
+				}
+				if !r.OK {
+					return &ExitError{Code: ExitFailure}
+				}
+			}
 			return g.supervise(cmd.Context(), func(o app.SuperviseOptions) (*app.Outcome, error) {
 				return a.Watch(cmd.Context(), args, o)
 			}, grace, !plain)
 		}),
 	}
+	cmd.Flags().BoolVar(&runPreflight, "preflight", false, "check commands, ports and env first (like `kestrel preflight`) and stop if anything would fail")
 	cmd.Flags().DurationVar(&grace, "grace", 5*time.Second, "time to wait after SIGTERM before SIGKILL on shutdown")
 	cmd.Flags().BoolVar(&plain, "plain", false, "stream log lines only, without the pinned status table")
 	return cmd

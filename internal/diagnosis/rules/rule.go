@@ -97,14 +97,21 @@ func firstOf(in *correlation.Incident, svc string, types ...api.EventType) (api.
 // instead, and is handled through the graph.
 func cause(lines []api.Event) (api.Event, bool) {
 	var best api.Event
-	found := false
+	found, bestKnown := false, false
 	for _, e := range lines {
 		telling := e.Type == api.EventLogLine || (e.Type == api.EventDependencyConnFailed && targetOf(e) == "")
 		if !telling || e.Severity.Rank() < api.SeverityError.Rank() {
 			continue
 		}
-		if !found || e.Severity.Rank() >= best.Severity.Rank() {
-			best, found = e, true
+		// A line a known pattern recognized says more than one that merely
+		// looked like an error (gunicorn prints "Failed to find attribute" and
+		// only then a generic "[ERROR] Reason: App failed to load.").
+		known := e.Attrs.PatternID != ""
+		if found && bestKnown && !known {
+			continue
+		}
+		if !found || (known && !bestKnown) || e.Severity.Rank() >= best.Severity.Rank() {
+			best, found, bestKnown = e, true, known
 		}
 	}
 	return best, found
