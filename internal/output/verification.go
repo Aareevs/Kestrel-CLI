@@ -57,7 +57,10 @@ func evidenceBlock(w io.Writer, title string, ev []api.Evidence, mark string, o 
 			fmt.Fprintf(w, "    %s\n", o.Style.Dim(fmt.Sprintf("… %d more (see --format json)", len(ev)-6)))
 			break
 		}
-		e.Summary = e.Service + ": " + e.Summary
+		// Some summaries already start with the service ("api: …"); don't say it twice.
+		if e.Service != "" && !strings.HasPrefix(e.Summary, e.Service+": ") {
+			e.Summary = e.Service + ": " + e.Summary
+		}
 		evidenceLine(w, mark, "    ", e, o)
 	}
 }

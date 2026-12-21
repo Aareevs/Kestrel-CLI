@@ -509,3 +509,19 @@ func TestRepeatSummaryOfIdenticalLinesKeepsTheText(t *testing.T) {
 		t.Fatalf("%+v", rec.evs)
 	}
 }
+
+// A run of blank lines is folded like anything else, but it must not produce a
+// "↻ ×1 more over 0s: " summary with no text.
+func TestBlankLinesDoNotProduceEmptySummaries(t *testing.T) {
+	rec := &recorder{}
+	c := New(events.NewStamper(nil), rec, Options{RepeatWindow: time.Minute, RepeatIdle: time.Hour, RepeatFlush: time.Hour})
+	go c.Run()
+	c.ReadStream("api", 1, api.SourceStderr, strings.NewReader("psycopg2 failed\n\n\nnext\n"))
+	c.Close()
+	c.Wait()
+	for _, e := range rec.evs {
+		if e.Attrs.Repeats > 0 && strings.TrimSpace(e.Message) == "" {
+			t.Fatalf("empty repeat summary: %+v", e)
+		}
+	}
+}
