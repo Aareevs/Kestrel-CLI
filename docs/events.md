@@ -50,8 +50,9 @@ level default to `info`, or to the matching pattern's severity.
 
 ## Repetition
 
-Consecutive lines on one stream with the same fingerprint are folded. The first line is emitted as is. Later
-copies are counted and reported as one event with `attrs.repeats` and `attrs.duration_ms`. The repeat summary
+Consecutive lines on one stream with the same fingerprint (numbers are ignored, so `retry 1` and `retry 14` match)
+are folded. The first line is emitted as is. Later copies are counted and reported as one event with `attrs.repeats`
+and `attrs.duration_ms`; that summary carries the text of the **last** line it folded, so a counter shows where it got to. The repeat summary
 is flushed when a different line arrives, when the stream goes quiet for 1s, and every 2s while the repeats go on (the run keeps folding, so a steady error is a first line plus one summary per 2s, not one event per line), so a verification window of a few seconds still sees it recur. A run is cut after 10s and starts again with a fresh first line. Text output shows it
 as `↻ ×13 more over 1.4s: <the line>`. Each stream folds separately, so the summary names its line.
 

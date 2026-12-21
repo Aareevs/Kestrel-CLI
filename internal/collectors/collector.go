@@ -206,6 +206,7 @@ type deduper struct {
 	mu       sync.Mutex
 	first    *api.Event // the emitted first occurrence of the current run
 	repeats  int        // repeats not yet summarized
+	lastMsg  string     // text of the latest folded line: lines that differ only in digits ("step 3", "step 4") fold together, and the summary should show where the run got to
 	last     time.Time
 	segStart time.Time // where the unsummarized repeats begin: the first line, or the last summary
 }
@@ -217,13 +218,14 @@ func (d *deduper) add(ev api.Event) {
 	if d.first != nil && d.first.Fingerprint == ev.Fingerprint && ev.Time.Sub(d.first.Time) < d.window {
 		d.repeats++
 		d.last = ev.Time
+		d.lastMsg = ev.Message
 		if d.flushEvery > 0 && ev.Time.Sub(d.segStart) >= d.flushEvery {
 			d.summarizeLocked() // still repeating: report what has repeated so far, keep folding
 		}
 		return
 	}
 	d.flushLocked()
-	d.first, d.last, d.segStart = &ev, ev.Time, ev.Time
+	d.first, d.last, d.segStart, d.lastMsg = &ev, ev.Time, ev.Time, ""
 	_ = d.c.buf.Push(ev)
 }
 
@@ -258,6 +260,9 @@ func (d *deduper) summarizeLocked() {
 		return
 	}
 	sum := *d.first
+	if d.lastMsg != "" {
+		sum.Message = d.lastMsg
+	}
 	sum.Time = d.last
 	sum.Attrs.Repeats = d.repeats
 	sum.Attrs.DurationMS = d.last.Sub(d.segStart).Milliseconds()
