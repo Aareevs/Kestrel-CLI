@@ -120,6 +120,9 @@ func Scan(ctx context.Context, opts Options) (*api.InspectResult, error) {
 	s.discoverWorkspaces()
 
 	cands := s.analyze()
+	for _, w := range portClashWarnings(cands) {
+		s.warnf("%s", w)
+	}
 	return &api.InspectResult{
 		SchemaVersion: api.SchemaVersion,
 		Root:          root,
