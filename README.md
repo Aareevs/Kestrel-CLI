@@ -122,6 +122,7 @@ The schemas are generated from the Go types, and the tests check that real outpu
 | `kestrel diag` / `kestrel why` | `kestrel diagnose` | Isolate root-cause hypotheses backed by immutable event IDs |
 | `kestrel tl` / `kestrel time` | `kestrel timeline` | Chronological multi-service failure timeline |
 | `kestrel v` / `kestrel check` | `kestrel verify` | Verify runtime fix across continuous stability window |
+| `kestrel pre` | `kestrel preflight` | Check commands, ports, env vars and dependencies before `watch`, without starting anything |
 | `kestrel ins` / `kestrel info` | `kestrel inspect` | Detect technologies, service candidates, ports, and health routes |
 | `kestrel r` | `kestrel run` | Wrap any command with log classification and zero config |
 | `kestrel s` / `kestrel stat` | `kestrel status` | Current liveness vs. probe readiness per service |
@@ -235,6 +236,7 @@ rule or a whole stack.
 - **[Architecture & Engine Design](docs/architecture.md)** — Package structure, supervision pipelines, and storage lifecycle.
 - **[Diagnosis Rules Catalog](docs/diagnosis-rules.md)** — Comprehensive catalog of incident correlation rules and evidence requirements.
 - **[Verification Specification](docs/verification.md)** — Continuous stability window algorithm and verification verdicts.
+- **[Preflight Check](docs/preflight.md)** — What `kestrel preflight` checks before you start, and what it never does.
 - **[Ecosystem Matrix](docs/ecosystems.md)** — What each stack gets: detection, failure recognition, and diagnosis advice.
 - **[Extending Kestrel](docs/extending.md)** — Add a project pattern, a built-in pattern, a diagnosis rule, or a whole ecosystem.
 - **[JSON Schemas](docs/schemas/README.md)** — Schemas for `diagnose`, `timeline` and `verify` output (`kestrel schema`).
