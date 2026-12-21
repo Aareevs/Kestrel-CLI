@@ -46,6 +46,15 @@ func (r PortConflict) Evaluate(c *Context) []api.Hypothesis {
 				break
 			}
 		}
+		// A probe that passed before the bind failure was answered by whatever
+		// already held the port, not by this service. Say so, rather than let
+		// "ready" read as a healthy start.
+		falseReady := false
+		if ready, ok := c.readyBefore(svc, bind.Seq); ok && !perm {
+			falseReady = true
+			h.Supporting = append(h.Supporting, evidence(ready, "probe passed, but the port was already held by another process"))
+			factors = append(factors, "its readiness probe passed before the bind failed, so the probe was answered by the process that holds the port, not by "+svc)
+		}
 		h.Confidence = api.ConfidenceDetail{Level: level, Factors: factors}
 		portText := "its port"
 		if port > 0 {
@@ -78,6 +87,9 @@ func (r PortConflict) Evaluate(c *Context) []api.Hypothesis {
 					}
 				}
 				h.Confidence.Factors = factors
+			}
+			if falseReady {
+				h.Explanation += " Its readiness probe passed anyway, but that answer came from the process that holds the port, so it says nothing about " + svc + "."
 			}
 			if bind.Attrs.PatternID == "P035-docker-port-allocated" && port > 0 {
 				// Docker said the host port is taken, and the holder is often another container.
@@ -278,6 +290,9 @@ func (r CrashAfterStart) Evaluate(c *Context) []api.Hypothesis {
 		ready, wasReady := c.readyBefore(svc, crash.Seq)
 		if !wasReady {
 			continue // never healthy: K004's territory
+		}
+		if bind := c.eventsOf(svc, api.EventPortBindFailed); len(bind) > 0 && bind[0].Seq < crash.Seq {
+			continue // the "ready" came from the port's other holder: K001's territory
 		}
 		h := api.Hypothesis{RuleID: r.ID(), Claim: api.ClaimHypothesis, Services: []string{svc}}
 		h.Supporting = []api.Evidence{evidence(ready, describe(ready))}

@@ -205,6 +205,25 @@ func TestPortConflictContradictedByLaterReadiness(t *testing.T) {
 	}
 }
 
+// A foreign process answered the readiness probe while the service itself died
+// on EADDRINUSE. The diagnosis must blame the port, not claim a healthy start.
+func TestForeignProcessAnsweringTheProbeIsNotAHealthyStart(t *testing.T) {
+	s := newStream()
+	s.started(0, "api")
+	s.ready(10, "api")
+	s.line(20, "api", "Error: listen EADDRINUSE: address already in use 127.0.0.1:5173")
+	s.crash(30, "api", 1)
+	d := diagnose(t, api.Topology{Services: []api.ServiceTopology{{Name: "api"}}}, s)[0]
+	if got := d.Hypotheses[0]; got.RuleID != "K001-port-conflict" || !strings.Contains(got.Explanation, "answer came from the process that holds the port") {
+		t.Fatalf("top: %s %q", got.RuleID, got.Explanation)
+	}
+	for _, h := range d.Hypotheses {
+		if h.RuleID == "K003-crash-after-start" {
+			t.Fatalf("K003 claims a healthy start that a foreign process faked: %s", ruleIDs(d))
+		}
+	}
+}
+
 func TestCrashAfterHealthyStart(t *testing.T) {
 	s := newStream()
 	s.started(0, "worker")
