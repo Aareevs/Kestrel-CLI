@@ -4,9 +4,9 @@ All notable changes to Kestrel. The format follows [Keep a Changelog](https://ke
 versions follow [Semantic Versioning](https://semver.org/). Details and evidence for each release are in
 [docs/releases/](docs/releases) and [docs/PROGRESS.md](docs/PROGRESS.md). Numbers like (#12) are pull requests.
 
-## [1.2.0] - Unreleased
+## [1.2.0] - 2026-12-21
 
-[Release notes](docs/releases/v1.2.0.md) (a draft until the release is published).
+[Release notes](docs/releases/v1.2.0.md).
 
 ### Added
 
