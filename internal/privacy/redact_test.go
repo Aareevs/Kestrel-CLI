@@ -34,6 +34,19 @@ func TestRedact(t *testing.T) {
 		{"amqp://:guest-pw-9@rabbit/", "guest-pw-9", "@rabbit/"},
 		{"AWS key id and secret wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY ok", "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY", " ok"},
 		{`aws secret "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"`, "wJalrXUtnFEMI/K7MDENG", "aws secret"},
+		{"npm npm_" + strings.Repeat("c", 36) + " ok", strings.Repeat("c", 36), " ok"},
+		{"hf hf_" + strings.Repeat("a", 34) + " ok", "hf_" + strings.Repeat("a", 34), " ok"},
+		{"gitlab glpat-" + strings.Repeat("x", 20) + " ok", strings.Repeat("x", 20), " ok"},
+		{"sendgrid SG." + strings.Repeat("a", 22) + "." + strings.Repeat("b", 43) + " ok", strings.Repeat("b", 43), " ok"},
+		{"stripe webhook whsec_" + strings.Repeat("a", 32) + " ok", "whsec_" + strings.Repeat("a", 32), " ok"},
+		{"supabase sb_secret_" + strings.Repeat("a", 30) + " ok", "sb_secret_" + strings.Repeat("a", 30), " ok"},
+		{"do dop_v1_" + strings.Repeat("a", 64) + " ok", strings.Repeat("a", 64), " ok"},
+		{"shopify shpat_" + strings.Repeat("a", 32) + " ok", "shpat_" + strings.Repeat("a", 32), " ok"},
+		{"telegram 123456789:AA" + strings.Repeat("b", 33) + " ok", strings.Repeat("b", 33), " ok"},
+		{"discord MTA" + strings.Repeat("a", 22) + "." + strings.Repeat("b", 6) + "." + strings.Repeat("c", 27) + " ok", strings.Repeat("c", 27), " ok"},
+		{"AccountName=x;AccountKey=" + strings.Repeat("a", 40) + "==;EndpointSuffix=core.windows.net", strings.Repeat("a", 40), "EndpointSuffix=core.windows.net"},
+		{"ADMIN_KEY=letmein-admin-1234 next", "letmein-admin-1234", "ADMIN_KEY="},
+		{"SUPABASE_SERVICE_ROLE_KEY: opaquevalue9 next", "opaquevalue9", "SUPABASE_SERVICE_ROLE_KEY:"},
 		{"-----BEGIN RSA PRIVATE KEY-----MIIEow...-----END RSA PRIVATE KEY-----", "MIIEow", ""},
 	}
 	for _, tt := range tests {
@@ -63,6 +76,9 @@ func TestRedactLeavesOrdinaryTextAlone(t *testing.T) {
 		"the secret handshake completed",
 		"secret rotation scheduled for tomorrow",
 		"secret /usr/local/share",
+		"sort key is KEY_NAME and the PRIMARY_KEY column",
+		"module Foo.Bar.Baz loaded",
+		"https://abcdef0123456789abcdef0123456789@o123.ingest.sentry.io/456 (a Sentry DSN key is public by design)",
 	} {
 		if got := Default.Redact(s); got != s {
 			t.Errorf("Redact(%q) = %q, want unchanged", s, got)

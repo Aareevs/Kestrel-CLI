@@ -28,8 +28,20 @@ var builtin = []rule{
 	{"url-credentials", regexp.MustCompile(`(?i)\b([a-z][a-z0-9+.-]*://[^\s:/@]*:)[^\s@/]+(@)`), 0},
 	{"anthropic-key", regexp.MustCompile(`\bsk-ant-[A-Za-z0-9_-]{20,}`), 0},
 	{"openai-key", regexp.MustCompile(`\bsk-(?:proj-|svcacct-)?[A-Za-z0-9_-]{20,}`), 0},
-	{"stripe-key", regexp.MustCompile(`\b(?:sk|rk|pk)_(?:live|test)_[A-Za-z0-9]{16,}`), 0},
+	// Stripe API keys, and webhook signing secrets (whsec_…).
+	{"stripe-key", regexp.MustCompile(`\b(?:(?:sk|rk|pk)_(?:live|test)_|whsec_)[A-Za-z0-9]{16,}`), 0},
 	{"github-token", regexp.MustCompile(`\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,})`), 0},
+	{"npm-token", regexp.MustCompile(`\bnpm_[A-Za-z0-9]{36}\b`), 0},
+	{"huggingface-token", regexp.MustCompile(`\bhf_[A-Za-z0-9]{30,}`), 0},
+	{"gitlab-token", regexp.MustCompile(`\bgl(?:pat|dt|rt|ptt|oas|imt|agent|cbt|soat)-[A-Za-z0-9_-]{20,}`), 0},
+	{"sendgrid-key", regexp.MustCompile(`\bSG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}`), 0},
+	{"supabase-secret-key", regexp.MustCompile(`\bsb_secret_[A-Za-z0-9_-]{16,}`), 0},
+	{"digitalocean-token", regexp.MustCompile(`\bdo[pro]_v1_[a-f0-9]{64}\b`), 0},
+	{"shopify-token", regexp.MustCompile(`\bshp(?:at|ca|pa|ss)_[a-fA-F0-9]{32}\b`), 0},
+	{"telegram-bot-token", regexp.MustCompile(`\b\d{8,10}:AA[A-Za-z0-9_-]{33}\b`), 0},
+	{"discord-token", regexp.MustCompile(`\b[MNO][A-Za-z0-9_-]{23,25}\.[A-Za-z0-9_-]{6}\.[A-Za-z0-9_-]{27,38}\b`), 0},
+	// Azure connection strings: AccountKey=… and SharedAccessKey=….
+	{"azure-key", regexp.MustCompile(`((?:AccountKey|SharedAccessKey)=)[A-Za-z0-9+/]{20,}={0,2}`), 1},
 	{"slack-token", regexp.MustCompile(`\bxox[abposr]-[A-Za-z0-9-]{10,}`), 0},
 	{"aws-access-key", regexp.MustCompile(`\b(?:AKIA|ASIA)[0-9A-Z]{16}\b`), 0},
 	{"google-api-key", regexp.MustCompile(`\bAIza[0-9A-Za-z_-]{35}`), 0},
@@ -41,6 +53,9 @@ var builtin = []rule{
 	// "secret" with no "=" or ":" ("AWS key AKIA… and secret wJal…"), which the
 	// key=value rule below doesn't see.
 	{"aws-secret-key", regexp.MustCompile(`(?i)(\bsecret\b[ \t:='"]+)[A-Za-z0-9/+]{40,}`), 1},
+	// Environment-style names ending in _KEY (ADMIN_KEY=…, SERVICE_ROLE_KEY=…).
+	// Upper case only, so ordinary words and code identifiers are left alone.
+	{"secret", regexp.MustCompile(`(\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*_KEY["']?\s*[:=]\s*["']?)([^\s"',;&}]+)`), 1},
 	// key=value / key: value / "key": "value" pairs with secret-sounding keys.
 	{"secret", regexp.MustCompile(`(?i)((?:^|[^A-Za-z0-9])["']?[A-Za-z0-9_.-]*(?:password|passwd|pwd|secret[_-]?key|secret|token|api[_-]?key|apikey|access[_-]?key|private[_-]?key|client[_-]?secret|credentials?)["']?\s*[:=]\s*["']?)([^\s"',;&}]+)`), 1},
 }
