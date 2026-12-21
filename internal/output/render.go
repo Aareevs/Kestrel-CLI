@@ -230,6 +230,64 @@ func Doctor(w io.Writer, r *api.DoctorReport, o TextOptions) {
 	}
 }
 
+// Preflight renders `kestrel preflight`.
+func Preflight(w io.Writer, r *api.PreflightReport, o TextOptions) {
+	s := o.Style
+	width := 0
+	for _, c := range r.Checks {
+		width = max(width, len(c.Service))
+	}
+	last := ""
+	for _, c := range r.Checks {
+		if c.Service != last && last != "" && !o.Quiet {
+			fmt.Fprintln(w)
+		}
+		last = c.Service
+		var mark string
+		switch c.Status {
+		case api.CheckOK:
+			mark = s.Green("✓")
+		case api.CheckWarn:
+			mark = s.Yellow("!")
+		case api.CheckFail:
+			mark = s.Red("✗")
+		default:
+			mark = s.Dim("-")
+		}
+		if o.Quiet && c.Status == api.CheckOK {
+			continue
+		}
+		fmt.Fprintf(w, "%s %-*s  %-12s %s\n", mark, width, c.Service, c.Name, c.Message)
+		if c.Hint != "" {
+			fmt.Fprintf(w, "  %-*s  %-12s %s\n", width, "", "", s.Dim(c.Hint))
+		}
+	}
+	if len(r.Checks) == 0 {
+		fmt.Fprintf(w, "%s\n", s.Dim(fmt.Sprintf("Nothing to check: %d service(s), none with a command, port or env to look at.", r.Services)))
+	}
+	if o.Quiet {
+		return
+	}
+	fails, warns := 0, 0
+	for _, c := range r.Checks {
+		switch c.Status {
+		case api.CheckFail:
+			fails++
+		case api.CheckWarn:
+			warns++
+		}
+	}
+	switch {
+	case fails > 0:
+		fmt.Fprintf(w, "\n%s\n", s.Red(fmt.Sprintf("%d problem%s would stop services from starting.", fails, plural(fails))))
+	case warns > 0:
+		fmt.Fprintf(w, "\n%s\n", s.Yellow(fmt.Sprintf("Ready to start, with %d warning%s.", warns, plural(warns))))
+	default:
+		fmt.Fprintf(w, "\n%s\n", s.Green("Ready to start."))
+	}
+	fmt.Fprintf(w, "%s\n", s.Dim("Nothing was started. Next: kestrel watch"))
+}
+
 // Version renders version information.
 func Version(w io.Writer, v *api.VersionInfo) {
 	fmt.Fprintf(w, "kestrel %s (commit %s, built %s) %s %s\n", v.Version, v.Commit, v.Date, v.GoVersion, v.Platform)
