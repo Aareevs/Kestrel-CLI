@@ -14,9 +14,10 @@ import (
 type origin int
 
 const (
-	originNative  origin = iota // a language manifest (package.json, go.mod, ...)
-	originCompose               // a docker-compose service
-	originDocker                // a lone Dockerfile
+	originNative   origin = iota // a language manifest (package.json, go.mod, ...)
+	originCompose                // a docker-compose service
+	originDocker                 // a lone Dockerfile
+	originProcfile               // a Procfile process
 )
 
 // candidate is a service candidate plus the private facts the post-pass needs.
@@ -25,6 +26,7 @@ type candidate struct {
 	dir      string // slash-relative dir, "." for root
 	origin   origin
 	buildDir string // compose: build context dir, "" if image-only
+	procType string // Procfile: the process type ("web", "worker", ...)
 	infra    string // well-known infrastructure kind (postgres, redis, ...)
 	httpish  bool   // speaks HTTP (web framework or HTTP server code)
 	// healthPath is a health endpoint path found in code, e.g. "/healthz".
