@@ -2,6 +2,7 @@ package collectors
 
 import (
 	"io"
+	"strings"
 	"sync"
 	"time"
 
@@ -257,6 +258,11 @@ func (d *deduper) flushLocked() {
 // first line) and starts counting again from here. The run goes on.
 func (d *deduper) summarizeLocked() {
 	if d.first == nil || d.repeats == 0 {
+		return
+	}
+	if strings.TrimSpace(d.first.Message) == "" {
+		// Blank lines carry nothing worth a "↻ ×1 more: " summary of their own.
+		d.repeats, d.segStart = 0, d.last
 		return
 	}
 	sum := *d.first
