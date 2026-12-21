@@ -42,7 +42,7 @@ At the end of any significant piece of work:
 ```bash
 gofmt -l .                      # must print nothing
 make check                      # vet, test, race, build, cross-compiles
-make lint                       # staticcheck@2025.1.1 via go run
+make lint                       # staticcheck@2026.2.2 via go run
 GOOS=windows go vet ./internal/...
 ```
 
