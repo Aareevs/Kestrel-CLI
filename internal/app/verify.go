@@ -7,7 +7,6 @@ import (
 	"log/slog"
 	"net"
 	"os"
-	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -529,10 +528,7 @@ func (a *App) verifyCommands(cfg *config.Config, red *privacy.Redactor) []verifi
 		}
 		dir, disp := a.ProjectRoot, "."
 		if ch.Dir != "" {
-			dir, disp = filepath.Join(a.ProjectRoot, ch.Dir), ch.Dir
-			if filepath.IsAbs(ch.Dir) {
-				dir = ch.Dir
-			}
+			dir, disp = resolveDir(a.ProjectRoot, ch.Dir), ch.Dir
 		}
 		t := ch.Timeout.D()
 		if t <= 0 {
