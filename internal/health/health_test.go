@@ -175,3 +175,12 @@ func TestMonitorStartupTimeout(t *testing.T) {
 		t.Fatalf("transitions %v", got)
 	}
 }
+
+// Found by dogfooding: a probe cancelled mid-dial at shutdown gives a
+// *net.OpError with no Addr, and describing it panicked with a nil pointer.
+func TestShortNetErrWithoutAddress(t *testing.T) {
+	err := &net.OpError{Op: "dial", Net: "tcp", Err: context.Canceled}
+	if got := shortNetErr(err); got != "dial: context canceled" {
+		t.Fatalf("got %q", got)
+	}
+}

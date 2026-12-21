@@ -120,6 +120,9 @@ func (l *Liveness) Probe(context.Context) Result {
 func shortNetErr(err error) string {
 	var ne *net.OpError
 	if errors.As(err, &ne) && ne.Err != nil {
+		if ne.Addr == nil { // a dial cancelled before it had an address (shutdown)
+			return ne.Op + ": " + ne.Err.Error()
+		}
 		return ne.Op + " " + ne.Addr.String() + ": " + ne.Err.Error()
 	}
 	if errors.Is(err, context.DeadlineExceeded) {
