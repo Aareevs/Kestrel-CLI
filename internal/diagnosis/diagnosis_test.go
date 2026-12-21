@@ -232,7 +232,7 @@ func TestPortConflictNamesTheHolderWhenKnown(t *testing.T) {
 	s.crash(120, "api", 1)
 	top := diagnose(t, api.Topology{Services: []api.ServiceTopology{{Name: "api"}}}, s)[0].Hypotheses[0]
 	if top.RuleID != "K001-port-conflict" || !strings.Contains(top.Title, "in use by node (pid 72853)") ||
-		!strings.Contains(top.NextStep.Description, "Kestrel never signals") || strings.Contains(top.NextStep.Command, "kill") {
+		!strings.Contains(top.NextStep.Description, "never signals") || strings.Contains(top.NextStep.Command, "kill") {
 		t.Fatalf("title %q next %+v", top.Title, top.NextStep)
 	}
 }

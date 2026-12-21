@@ -97,7 +97,6 @@ func (r PortConflict) Evaluate(c *Context) []api.Hypothesis {
 				h.Title = fmt.Sprintf("%s could not start: %s is already in use by %s", svc, portText, who)
 				h.Explanation = fmt.Sprintf("%s tried to listen on %s, and the operating system refused because %s already holds it. "+
 					"Kestrel did not start that process, so it leaves it alone.", svc, portText, who)
-				h.NextStep.Description = fmt.Sprintf("Stop %s yourself, or move %s to a free port. Kestrel never signals processes it didn't start.", who, svc)
 				factors = append(factors, fmt.Sprintf("the port was held by %s when the bind failed", who))
 				h.Confidence.Factors = factors
 			}
