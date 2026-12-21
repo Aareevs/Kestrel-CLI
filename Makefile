@@ -6,7 +6,7 @@ VERSION  ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev
 COMMIT   ?= $(shell git rev-parse --short=12 HEAD 2>/dev/null || echo unknown)
 DATE     ?= $(shell date -u +%Y-%m-%dT%H:%M:%SZ)
 LDFLAGS  := -s -w -X $(PKG)/internal/buildinfo.Version=$(VERSION) -X $(PKG)/internal/buildinfo.Commit=$(COMMIT) -X $(PKG)/internal/buildinfo.Date=$(DATE)
-STATICCHECK_VERSION ?= 2025.1.1
+STATICCHECK_VERSION ?= 2026.2.2
 GORELEASER_VERSION  ?= v2.18.2
 
 .PHONY: all build install test race vet fmt fmt-check lint cross check golden schemas clean release-check release-snapshot

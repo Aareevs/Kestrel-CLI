@@ -19,7 +19,8 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
-	"io/fs"
+	"os"
+	"path/filepath"
 	"reflect"
 	"sort"
 	"strconv"
@@ -108,22 +109,35 @@ type meta struct {
 
 func parseAPI(dir string) (*meta, error) {
 	fset := token.NewFileSet()
-	pkgs, err := parser.ParseDir(fset, dir, func(fi fs.FileInfo) bool { return !strings.HasSuffix(fi.Name(), "_test.go") }, parser.ParseComments)
+	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return nil, err
 	}
 	m := &meta{typeDoc: map[string]string{}, fieldDoc: map[string]string{}, consts: map[string][]string{}}
-	pkg, ok := pkgs["api"]
-	if !ok {
+	files := map[string]*ast.File{}
+	for _, e := range entries {
+		n := e.Name()
+		if e.IsDir() || !strings.HasSuffix(n, ".go") || strings.HasSuffix(n, "_test.go") {
+			continue
+		}
+		f, err := parser.ParseFile(fset, filepath.Join(dir, n), nil, parser.ParseComments)
+		if err != nil {
+			return nil, err
+		}
+		if f.Name.Name == "api" {
+			files[n] = f
+		}
+	}
+	if len(files) == 0 {
 		return nil, fmt.Errorf("no package api in %s", dir)
 	}
-	names := make([]string, 0, len(pkg.Files))
-	for n := range pkg.Files {
+	names := make([]string, 0, len(files))
+	for n := range files {
 		names = append(names, n)
 	}
 	sort.Strings(names) // a stable order for constants
 	for _, n := range names {
-		for _, decl := range pkg.Files[n].Decls {
+		for _, decl := range files[n].Decls {
 			gd, ok := decl.(*ast.GenDecl)
 			if !ok {
 				continue

@@ -45,10 +45,9 @@ to build the sample at runtime; the bypass was not used), and one existing test 
 - `make check` (vet, test, race, build, cross-compiles): exit 0.
 - `GOOS=windows go vet ./internal/...`: exit 0.
 - Full `go test ./...` before every merge: all packages pass (integration package about 120s).
-- `make lint`: **fails with the pinned staticcheck 2025.1.1** ("export data version 5 is greater than maximum
-  supported version 2": it can't read Go 1.26 export data). With a newer staticcheck run once via `go run` (v0.8.2),
-  the only finding is SA1019 in `internal/schemas/schemas.go:111` (`go/parser.ParseDir` deprecated), code from v1.1.0.
-  Not fixed yet.
+- `make lint`: the pinned staticcheck 2025.1.1 could not read Go 1.26 export data, so the pin was bumped to
+  2026.2.2 (#50) and the one finding it reported (SA1019, `go/parser.ParseDir` in `internal/schemas`) was fixed.
+  `make lint` now passes with no output.
 
 ### Limits
 
