@@ -126,13 +126,19 @@ func init() {
 			Description: "a container exited with a failure code (not 0, and not 143, which is a normal stop)",
 			Type:        api.EventLogLine,
 			Severity:    api.SeverityError,
-			Re:          regexp.MustCompile(`\bexited with code (?:[1-9]\d?|1[0-3]\d|14[0-24-9]|1[5-9]\d|2\d\d)\b`),
+			// Compose names a container "<service>-<n>" (v2) or "<service>_<n>" (v1);
+			// require that, so other tools' "worker (pid:123) exited with code 4"
+			// (gunicorn, Celery, PM2) are not taken for a container.
+			Re: regexp.MustCompile(`(?:^|\s)[A-Za-z0-9][A-Za-z0-9.]*[-_]\d+\s+exited with code (?:[1-9]\d?|1[0-3]\d|14[0-24-9]|1[5-9]\d|2\d\d)\b`),
 			Match: []string{
 				"api-1 exited with code 1",
 				"worker-1 exited with code 137",
 				"db-1 exited with code 255",
+				"web_1 exited with code 1",
 			},
-			NoMatch:  []string{"api-1 exited with code 0", "api-1 exited with code 143", "exited with code zero"},
+			NoMatch: []string{"api-1 exited with code 0", "api-1 exited with code 143", "exited with code zero",
+				"[2026-12-21 16:51:14] [ERROR] Worker (pid:98898) exited with code 4",
+				"worker process 12 exited with code 1", "Celery worker exited with code 1"},
 			Priority: 1498,
 		},
 	} {
