@@ -23,7 +23,7 @@ var helpGroups = []struct{ id, title string }{
 // commandOrder is the order commands appear in within their group (anything
 // not listed follows, alphabetically).
 var commandOrder = []string{
-	"inspect", "init", "doctor",
+	"inspect", "init", "doctor", "preflight",
 	"run", "watch", "status",
 	"diagnose", "timeline", "verify", "sessions",
 	"config", "schema", "cleanup", "mcp", "version", "completion", "help",
@@ -31,7 +31,7 @@ var commandOrder = []string{
 
 // groupOf says which group each top-level command belongs to.
 var groupOf = map[string]string{
-	"inspect": "start", "init": "start", "doctor": "start",
+	"inspect": "start", "init": "start", "doctor": "start", "preflight": "start",
 	"run": "run", "watch": "run", "status": "run",
 	"diagnose": "investigate", "timeline": "investigate", "verify": "investigate", "sessions": "investigate",
 	"config": "manage", "schema": "manage", "cleanup": "manage", "mcp": "manage", "version": "manage",

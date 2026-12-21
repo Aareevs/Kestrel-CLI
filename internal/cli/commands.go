@@ -271,6 +271,43 @@ func newDoctorCmd(g *globals) *cobra.Command {
 	}
 }
 
+func newPreflightCmd(g *globals) *cobra.Command {
+	return &cobra.Command{
+		Use:     "preflight",
+		Aliases: []string{"pre"},
+		Short:   "Check that the services in kestrel.yaml can start here, without starting them",
+		Long: `Check, without starting anything, whether the services in kestrel.yaml can start on this machine:
+the program each command runs is on PATH, the package.json script it calls exists and its
+dependencies are installed, the ports are free (and who holds them if not), no two services
+share a port, and every ${VAR} an env value uses is set.
+
+Nothing is executed or signaled, and environment values are never printed.
+Exit code 1 if any check failed; warnings alone exit 0.`,
+		Args: cobra.NoArgs,
+		RunE: runE(func(cmd *cobra.Command, _ []string) error {
+			a, err := g.app()
+			if err != nil {
+				return err
+			}
+			r, err := a.Preflight(cmd.Context())
+			if err != nil {
+				return configErr(err)
+			}
+			if g.json() {
+				if err := output.WriteJSON(g.streams.Out, r); err != nil {
+					return err
+				}
+			} else {
+				output.Preflight(g.streams.Out, r, g.text())
+			}
+			if !r.OK {
+				return &ExitError{Code: ExitFailure}
+			}
+			return nil
+		}),
+	}
+}
+
 func newVersionCmd(g *globals) *cobra.Command {
 	return &cobra.Command{
 		Use:     "version",

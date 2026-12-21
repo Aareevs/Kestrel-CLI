@@ -234,6 +234,7 @@ func newRoot(s Streams) (*cobra.Command, *globals) {
 		newConfigCmd(g),
 		newSchemaCmd(g),
 		newDoctorCmd(g),
+		newPreflightCmd(g),
 		newVersionCmd(g),
 	)
 	assignGroups(root)
