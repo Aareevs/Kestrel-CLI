@@ -175,6 +175,7 @@ claude mcp add kestrel -- kestrel mcp --project /path/to/your/project
 | `inspect_project` | Static technology discovery findings and inferred dependencies |
 | `list_sessions` | This project's recorded sessions, newest first, to pick a session id from |
 | `search_events` | Find recorded events by text, service, type or severity (plain substring, not a pattern) |
+| `preflight` | Check commands, ports, env vars and dependencies without starting anything |
 | `validate_config` | Check `kestrel.yaml` and list every problem with its line number |
 
 - **Strictly Read-Only**: The MCP server never starts, stops, or signals processes.

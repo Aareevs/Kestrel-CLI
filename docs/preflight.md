@@ -11,6 +11,9 @@ kestrel preflight --format json
 
 Exit codes: `0` nothing would stop a start (warnings are allowed), `1` at least one check failed.
 
+Agents can call it too: the MCP server has a read-only `preflight` tool (see [mcp.md](mcp.md)) that returns the same
+report as `--format json`.
+
 ## What it checks
 
 | Check | Fails when | Warns when |
