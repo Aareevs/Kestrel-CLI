@@ -2,7 +2,7 @@
 
 ## v1.2.0 (prepared, not released)
 
-Twenty-two pull requests (#35-#56 on GitHub; #52 was a throwaway CI trigger, closed unmerged), milestone v1.2.0,
+Twenty-three pull requests (#35-#59 on GitHub; #52 and #58 were throwaway CI triggers, closed unmerged; #57 is the release prep), milestone v1.2.0,
 label `release: v1.2.0`. Merged to `main` with `[skip ci]` except two deliberate CI runs (below). Nothing is tagged
 or published; that waits for the owner. Changelog: [../CHANGELOG.md](../CHANGELOG.md). Notes: [releases/v1.2.0.md](releases/v1.2.0.md).
 
@@ -30,6 +30,7 @@ or published; that waits for the owner. Changelog: [../CHANGELOG.md](../CHANGELO
 | #53 | Windows test portability, from the first Windows run (below) |
 | #54 | Flood test waits for the first overload event instead of a fixed window |
 | #55 | A probe answered by another process is not a healthy start of a dead service (live line and pinned table) |
+| #59 | Final dogfooding pass: a warning when a service's port is already in use before it starts; npm/pnpm/yarn "missing script" and missing `package.json` recognized (P047, P048); clearer preflight footer |
 | #56 | Health-probe panic fix; gunicorn cause (P046); rejected DB logins (P045); `exit_code -1` documented; preflight suggestions for `python3`, `.env`, Docker socket, unresolvable probe host; `preflight` JSON Schema; opt-in `watch --preflight` |
 
 ### Exit criteria and evidence
@@ -55,6 +56,22 @@ Own runs on real projects, plus a Sonnet subagent on Python projects, found ever
   sample at runtime, the bypass was not used); one test encoded the old repeat-summary text; my first break check of
   the watch gate hung instead of failing (the test now has a deadline).
 
+### Final dogfooding pass (2026-12-21)
+
+On projects not used before (a Next.js portfolio, a Vite app with a serverless `api/` folder, a Unity and Rust game
+library, two Vite sites), with the final build: `inspect`, `init --print`, `preflight`, `watch --preflight` and real
+runs. It found:
+
+- **A port already in use when a service starts.** vite with `--strictPort` on 5173 started while the user's own vite
+  held that port; the probe was answered by it and `✓ ready` printed before the service had said anything. Now
+  there is a warning naming the holder, and the ready line carries a note (#59).
+- **No npm patterns at all.** `npm run devv` printed `Missing script` and the diagnosis quoted npm's "Did you mean
+  this?" advice at medium confidence. P047 and P048 make the real reason the headline at high confidence (#59).
+- A preflight footer that said "Next: kestrel watch" after failures.
+- Not changed: a project with both `yarn.lock` and `package-lock.json` gets `yarn dev`; the Unity and Rust game
+  library correctly has no runnable services. My attempt to print a project's real `.env` to test redaction was
+  blocked, correctly; redaction stays covered by the synthetic tests.
+
 ### Windows and CI
 
 Two deliberate CI runs (the owner asked for the Windows one; macOS was then re-run):
@@ -68,7 +85,8 @@ Two deliberate CI runs (the owner asked for the Windows one; macOS was then re-r
   fixed 8s window, a timing assumption in the test, not a product bug (memory stayed bounded). Fixed in #54: the test
   waits for the first overload event (6 of 6 passes under the same load). #54 itself was merged `[skip ci]`, so that
   change has not run on CI.
-- Nothing after #53 except the commits listed above has run on CI. Run it once before tagging.
+- **Final run (#58, on `main` as of #57):** Ubuntu, macOS and Windows all passed, with the flood-test change and the
+  rest of #54-#57 in. #59 (below) was merged `[skip ci]` after it and has not run on CI.
 
 ### Real check results
 
