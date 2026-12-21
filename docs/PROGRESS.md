@@ -1,5 +1,64 @@
 # Progress
 
+## v1.2.0 (in progress, not released)
+
+Fourteen pull requests so far (#35-#48 on GitHub, milestone v1.2.0, label `release: v1.2.0`), all merged to `main`
+with `[skip ci]`. Nothing is tagged or published.
+
+### What was built
+
+| PR | Change |
+|---|---|
+| #35 | Absolute `dir` is used as written; a missing working directory is named instead of `fork/exec /bin/sh: no such file` |
+| #36 | Redaction: npm, Hugging Face, GitLab, SendGrid, Stripe `whsec_`, Supabase, DigitalOcean, Shopify, Telegram, Discord, Azure keys, upper-case `*_KEY=` |
+| #37 | A port bind failure no longer produces "crashed after a healthy start"; a probe answered by another process is cited as such |
+| #38 | `inspect` and `init` warn when two services use the same port |
+| #39 | A readiness failure for an already crashed service no longer opens a second incident |
+| #40 | Port holder named (command and PID, read-only `lsof`/`netstat`) in diagnosis |
+| #41 | Redaction: `*_pass`/`passphrase` keys, Slack/Discord webhook URLs, password prompts, pydantic `input_value=` |
+| #42 | Python: syntax errors, generic exceptions, uvicorn/Flask import failures; P041 scoped to Compose containers |
+| #43 | `FailsOnItsOwn`: a service with its own unrelated error is not blamed on its dependency |
+| #44 | Repeat summary shows the last folded line |
+| #45 | `inspect` reads Procfile and Flask `--port`; `$PORT` warning |
+| #46 | Unresolved incidents show what was seen; no doubled verify prefix; no empty repeat summary |
+| #47 | Default port for Hono on Node; hint for static sites |
+| #48 | `kestrel preflight` (alias `pre`): commands, scripts, dependencies, ports and env, without starting anything |
+
+### Exit criteria and evidence
+
+| Criterion | Evidence |
+|---|---|
+| Every fix has a test that fails without it | break checks run for #35, #36, #37, #39, #40, #41, #42, #43, #44, #46 and #48 (shared-port check weakened, test failed, restored) |
+| Preflight starts and signals nothing | it only does lookups, stats, file reads and loopback dials; a real run reported a port held by a local node process by name and left it running |
+| Preflight never prints env values | `TestPreflightEverythingReady` asserts the value is absent |
+| A foreign port holder is never signalled | holder lookup is read-only; scenario B check asserts the named holder is the test process |
+
+### Bugs found by dogfooding
+
+Own runs on real projects plus a Sonnet subagent on Python projects. All the issues listed above came from there.
+Two were mistakes in my own work: a throwaway sample secret literal was rejected by GitHub push protection (rewritten
+to build the sample at runtime; the bypass was not used), and one existing test encoded the old repeat-summary text.
+
+### Real check results
+
+- `gofmt -l .`: prints nothing.
+- `make check` (vet, test, race, build, cross-compiles): exit 0.
+- `GOOS=windows go vet ./internal/...`: exit 0.
+- Full `go test ./...` before every merge: all packages pass (integration package about 120s).
+- `make lint`: **fails with the pinned staticcheck 2025.1.1** ("export data version 5 is greater than maximum
+  supported version 2": it can't read Go 1.26 export data). With a newer staticcheck run once via `go run` (v0.8.2),
+  the only finding is SA1019 in `internal/schemas/schemas.go:111` (`go/parser.ParseDir` deprecated), code from v1.1.0.
+  Not fixed yet.
+
+### Limits
+
+- Not run on Windows: the port-holder lookup and preflight (`needs: windows-testing`).
+- Preflight is not an MCP tool and does not run automatically before `watch`.
+- Open: `python` vs `python3` in Django `init` proposals; P003 "password authentication failed" category; gunicorn
+  "Failed to find attribute" cause selection; signal `exit_code -1`.
+
+---
+
 ## Release: v1.0.0 (2026-10-16)
 
 Official `v1.0.0` release published on GitHub with multi-arch binary assets and updated Homebrew tap formula.

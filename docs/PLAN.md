@@ -188,3 +188,23 @@ Decisions:
 Not in v1.1.0 (candidates for later): the composite GitHub Action; schemas for `inspect`, `sessions`, `status`; a
 Windows-enabled pinned status table; an indexed event search.
 
+
+---
+
+## v1.2.0 (2026-12, in progress)
+
+Scope chosen by the owner after a dogfooding round: all the dogfooding fixes, plus a preflight check. See
+[PROGRESS.md](PROGRESS.md#v120-in-progress-not-released) for the PR list (#35-#48).
+
+Decisions:
+
+- **Trust over features.** Every item is a case where Kestrel said something wrong or too little on a real project.
+- **Preflight is read-only** and says "nothing was started". It looks commands up, never runs them, and never prints
+  env values.
+- **Foreign port holders are named, never signalled.**
+- **Releasing stays the owner's call.** No tag, release, tap push or publishing workflow without explicit go-ahead.
+- **CI off** (`[skip ci]`), as in v1.1.0.
+
+Not in v1.2.0 (candidates for later): the composite GitHub Action; schemas for `inspect`, `sessions`, `status`; an
+indexed event search; a Windows pinned table; cross-session compare; preflight as an MCP tool or before `watch`;
+a staticcheck pin that works with Go 1.26.
