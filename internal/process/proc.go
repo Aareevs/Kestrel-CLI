@@ -77,7 +77,7 @@ func Start(spec Spec) (*Proc, io.ReadCloser, io.ReadCloser, error) {
 	// file or directory", which blames the shell. Say what is actually wrong.
 	if spec.Dir != "" {
 		if fi, err := os.Stat(spec.Dir); err != nil || !fi.IsDir() {
-			return nil, nil, nil, fmt.Errorf("working directory %q does not exist or is not a directory", spec.Dir)
+			return nil, nil, nil, fmt.Errorf(`working directory "%s" does not exist or is not a directory`, spec.Dir)
 		}
 	}
 	outR, outW, err := os.Pipe()

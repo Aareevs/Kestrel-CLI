@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io/fs"
 	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -80,6 +81,7 @@ func testEnv(progs []string, files map[string]string, envVars map[string]string,
 		},
 		getenv: func(k string) (string, bool) { v, ok := envVars[k]; return v, ok },
 		stat: func(p string) (os.FileInfo, error) {
+			p = filepath.ToSlash(p) // the fake machine uses slash paths on every OS
 			if v, ok := files[p]; ok {
 				if v == "<dir>" {
 					return fakeFile{dir: true}, nil
@@ -92,6 +94,7 @@ func testEnv(progs []string, files map[string]string, envVars map[string]string,
 			return nil, os.ErrNotExist
 		},
 		readFile: func(p string) ([]byte, error) {
+			p = filepath.ToSlash(p)
 			if v, ok := files[p]; ok {
 				return []byte(v), nil
 			}
