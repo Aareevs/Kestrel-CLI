@@ -96,7 +96,7 @@ func (s *scanner) analyzePython(dir string) []*candidate {
 	case hasManage:
 		c.Framework = "django"
 		c.httpish = true
-		c.setCommand(prefix+"python manage.py runserver", api.ConfidenceHigh, api.Source{File: joinRel(dir, "manage.py"), Note: "Django management script"})
+		c.setCommand(prefix+"python3 manage.py runserver", api.ConfidenceHigh, api.Source{File: joinRel(dir, "manage.py"), Note: "Django management script"})
 		c.offerPort(8000, api.ConfidenceMedium, api.Source{File: joinRel(dir, "manage.py"), Note: "Django runserver default port"})
 	case hasFastAPI:
 		c.Framework = "fastapi"
@@ -128,7 +128,7 @@ func (s *scanner) analyzePython(dir string) []*candidate {
 	default:
 		for _, entry := range []string{"main.py", "app.py"} {
 			if s.has(joinRel(dir, entry)) {
-				c.setCommand(prefix+"python "+entry, api.ConfidenceLow, api.Source{File: joinRel(dir, entry), Note: "conventional entry file"})
+				c.setCommand(prefix+"python3 "+entry, api.ConfidenceLow, api.Source{File: joinRel(dir, entry), Note: "conventional entry file"})
 				break
 			}
 		}

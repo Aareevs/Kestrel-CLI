@@ -7,7 +7,7 @@ project:
 services:
   # python (django) · requirements.txt · confidence high
   - name: python-django
-    command: python manage.py runserver
+    command: python3 manage.py runserver
     health:
       type: http
       url: http://localhost:8000/
