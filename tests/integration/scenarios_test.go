@@ -100,6 +100,12 @@ services:
 			if top.RuleID != "K001-port-conflict" || top.Confidence.Level != api.ConfidenceHigh || !strings.HasPrefix(top.NextStep.Command, wantCmd) {
 				t.Fatalf("top: %s %s %q", top.RuleID, top.Confidence.Level, top.NextStep.Command)
 			}
+			// The port is held by this very test process. Where the operating
+			// system can say so, the diagnosis must name it; where it can't
+			// (no lsof), it must not guess.
+			if strings.Contains(top.Title, " in use by ") && !strings.Contains(top.Title, fmt.Sprintf("pid %d", os.Getpid())) {
+				t.Fatalf("the diagnosis names the wrong holder (this process is %d): %s", os.Getpid(), top.Title)
+			}
 		},
 	},
 	{
@@ -200,6 +206,11 @@ var (
 	timesRe    = regexp.MustCompile(`\d+ time\(s\)`)
 	durationRe = regexp.MustCompile(`\b\d+(?:\.\d+)?(?:ns|µs|ms|s)\b`)
 	evtPadRe   = regexp.MustCompile(`\s{2,}evt `)
+	// Who held a port is read from the operating system and differs by machine
+	// (and may be unavailable where lsof is missing), so the text that names
+	// the holder is collapsed to the text used when it is unknown.
+	holderTitleRe  = regexp.MustCompile(` is already in use by (?:\S+ \(pid \d+\)|pid \d+)`)
+	holderFactorRe = regexp.MustCompile(`; the port was held by (?:\S+ \(pid \d+\)|pid \d+) when the bind failed`)
 )
 
 func (n normalizer) apply(s string) string {
@@ -216,6 +227,8 @@ func (n normalizer) apply(s string) string {
 	for _, p := range ps {
 		s = regexp.MustCompile(`\b`+strconv.Itoa(p.port)+`\b`).ReplaceAllString(s, "<"+p.name+"-port>")
 	}
+	s = holderTitleRe.ReplaceAllString(s, " is already in use")
+	s = holderFactorRe.ReplaceAllString(s, "")
 	lines := strings.Split(s, "\n")
 	for i, l := range lines {
 		lines[i] = startedRe.ReplaceAllString(l, "started (pid N): <command>")
