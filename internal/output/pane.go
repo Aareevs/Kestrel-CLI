@@ -104,6 +104,9 @@ func (p *Pane) Observe(ev api.Event) bool {
 	case api.EventProcessStarted:
 		s.state, s.started, s.ended, s.detail = "running", ev.Time, time.Time{}, "started"
 	case api.EventProbeReady, api.EventProbeRecovered:
+		if s.state == "crashed" || s.state == "exited" {
+			break // answered by another process: our service is not the one that is ready
+		}
 		s.state, s.detail = "ready", ev.Message
 	case api.EventProbeFailed, api.EventStartupTimeout:
 		s.state, s.detail = "not ready", ev.Message

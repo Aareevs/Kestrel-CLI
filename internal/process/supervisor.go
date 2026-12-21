@@ -329,6 +329,15 @@ func (s *Supervisor) startMonitor(svc *service, pr health.Prober, pol health.Pol
 			sev, msg = api.SeverityError, fmt.Sprintf("never became ready: %s (%s)", pr, ch.Result.Detail)
 		case api.EventProbeRecovered:
 			msg = "recovered: " + pr.String() + " (" + ch.Result.Detail + ")"
+		case api.EventProbeReady:
+			// Our own process is already gone, so whatever answered is
+			// another process holding this address: not a healthy start.
+			svc.mu.Lock()
+			live := svc.liveness
+			svc.mu.Unlock()
+			if live == api.LivenessCrashed || live == api.LivenessExited {
+				msg = "answered by another process: " + pr.String() + " responded, but " + svc.spec.Name + " is not running (" + ch.Result.Detail + ")"
+			}
 		}
 		s.emit(svc, ch.Type, sev, msg, api.Attrs{HTTPStatus: ch.Result.HTTPStatus, DurationMS: ch.Result.Latency.Milliseconds()})
 		svc.mu.Lock()
