@@ -11,6 +11,18 @@ kestrel preflight --format json
 
 Exit codes: `0` nothing would stop a start (warnings are allowed), `1` at least one check failed.
 
+To check first and start only if nothing would fail, add `--preflight` to `watch`:
+
+```bash
+kestrel watch --preflight            # all services
+kestrel watch --preflight api web    # only api, web and what they depend on
+```
+
+It is opt-in; plain `kestrel watch` behaves as before. Problems and warnings print to stderr; a failure exits 1
+before anything is started (no session is recorded), warnings alone go on. With `--json`, stdout stays the event
+stream, except that a failed preflight prints the report there (the same JSON as `kestrel preflight --json`,
+described by [schemas/preflight.schema.json](schemas/preflight.schema.json)).
+
 Agents can call it too: the MCP server has a read-only `preflight` tool (see [mcp.md](mcp.md)) that returns the same
 report as `--format json`.
 

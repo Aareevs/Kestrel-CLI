@@ -28,10 +28,27 @@ import (
 //
 // It never executes a service command, never signals a process, and never
 // prints an environment value (only variable names).
-func (a *App) Preflight(ctx context.Context) (*api.PreflightReport, error) {
+//
+// With names, only those services and what they depend on are checked (the
+// same selection `watch` makes).
+func (a *App) Preflight(ctx context.Context, names ...string) (*api.PreflightReport, error) {
 	cfg, _, err := a.LoadConfig()
 	if err != nil {
 		return nil, err
+	}
+	if len(names) > 0 {
+		sel, err := selectServices(cfg, names)
+		if err != nil {
+			return nil, err
+		}
+		sub := *cfg
+		sub.Services = nil
+		for _, s := range cfg.Services {
+			if sel[s.Name] {
+				sub.Services = append(sub.Services, s)
+			}
+		}
+		cfg = &sub
 	}
 	return runPreflight(ctx, cfg, a.ProjectRoot, realPreflightEnv()), nil
 }
