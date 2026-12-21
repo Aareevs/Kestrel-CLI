@@ -1,9 +1,10 @@
 # Progress
 
-## v1.2.0 (in progress, not released)
+## v1.2.0 (prepared, not released)
 
-Fourteen pull requests so far (#35-#48 on GitHub, milestone v1.2.0, label `release: v1.2.0`), all merged to `main`
-with `[skip ci]`. Nothing is tagged or published.
+Twenty-two pull requests (#35-#56 on GitHub; #52 was a throwaway CI trigger, closed unmerged), milestone v1.2.0,
+label `release: v1.2.0`. Merged to `main` with `[skip ci]` except two deliberate CI runs (below). Nothing is tagged
+or published; that waits for the owner. Changelog: [../CHANGELOG.md](../CHANGELOG.md). Notes: [releases/v1.2.0.md](releases/v1.2.0.md).
 
 ### What was built
 
@@ -23,38 +24,72 @@ with `[skip ci]`. Nothing is tagged or published.
 | #46 | Unresolved incidents show what was seen; no doubled verify prefix; no empty repeat summary |
 | #47 | Default port for Hono on Node; hint for static sites |
 | #48 | `kestrel preflight` (alias `pre`): commands, scripts, dependencies, ports and env, without starting anything |
+| #49 | Progress and plan notes |
+| #50 | staticcheck 2026.2.2 (2025.1.1 cannot read Go 1.26); deprecated `ParseDir` replaced |
+| #51 | MCP `preflight` tool; `inspect`/`init` propose `python3` |
+| #53 | Windows test portability, from the first Windows run (below) |
+| #54 | Flood test waits for the first overload event instead of a fixed window |
+| #55 | A probe answered by another process is not a healthy start of a dead service (live line and pinned table) |
+| #56 | Health-probe panic fix; gunicorn cause (P046); rejected DB logins (P045); `exit_code -1` documented; preflight suggestions for `python3`, `.env`, Docker socket, unresolvable probe host; `preflight` JSON Schema; opt-in `watch --preflight` |
 
 ### Exit criteria and evidence
 
 | Criterion | Evidence |
 |---|---|
-| Every fix has a test that fails without it | break checks run for #35, #36, #37, #39, #40, #41, #42, #43, #44, #46 and #48 (shared-port check weakened, test failed, restored) |
-| Preflight starts and signals nothing | it only does lookups, stats, file reads and loopback dials; a real run reported a port held by a local node process by name and left it running |
+| Every fix has a test that fails without it | break checks run for #35, #36, #37, #39, #40, #41, #42, #43, #44, #46, #48, #55 and #56 (each fix reverted or weakened, the test failed, restored) |
+| Preflight starts and signals nothing | it only does lookups, stats, file reads, loopback dials and (for remote probe hosts) a name lookup; a real run reported a port held by a local node process by name and left it running |
 | Preflight never prints env values | `TestPreflightEverythingReady` asserts the value is absent |
-| A foreign port holder is never signalled | holder lookup is read-only; scenario B check asserts the named holder is the test process |
+| A foreign port holder is never signalled | the holder lookup is read-only; the scenario B check asserts the named holder is the test process |
+| `watch --preflight` stops before starting | `TestWatchPreflightGate`: exit 1, no session recorded; a warning goes on. Without the gate the test fails (after its 15s deadline) |
+| Real preflight output matches its schema | `TestPreflightOutputMatchesItsSchema`; `TestCommittedSchemasAreCurrent` |
+| Windows | CI run on 2026-12-21: see "Windows and CI" |
 
 ### Bugs found by dogfooding
 
-Own runs on real projects plus a Sonnet subagent on Python projects. All the issues listed above came from there.
-Two were mistakes in my own work: a throwaway sample secret literal was rejected by GitHub push protection (rewritten
-to build the sample at runtime; the bypass was not used), and one existing test encoded the old repeat-summary text.
+Own runs on real projects, plus a Sonnet subagent on Python projects, found everything in the table above. Also:
+
+- **A real crash**: a nil-pointer panic in `health.shortNetErr` when a probe was cancelled mid-dial at shutdown. It
+  hit about half of the short-lived runs I tried (0 of 14 after the fix) and had been there since the probes were
+  written (#56).
+- Mistakes of my own: a throwaway sample secret was rejected by GitHub push protection (rewritten to build the
+  sample at runtime, the bypass was not used); one test encoded the old repeat-summary text; my first break check of
+  the watch gate hung instead of failing (the test now has a deadline).
+
+### Windows and CI
+
+Two deliberate CI runs (the owner asked for the Windows one; macOS was then re-run):
+
+- **First run, on `main` (run 50811362313):** Ubuntu and macOS passed. Windows failed four tests, all in tests or one
+  error message rather than product logic: the preflight tests' fake machine used slash paths, and a working-directory
+  error printed the path with `%q`, which doubles backslashes. Everything else on Windows passed, including the
+  integration suite (150s) with the port-holder scenario. Fixed in #53.
+- **Second run (#53):** Windows and Ubuntu passed. macOS failed once on `TestScenarioHLogFlood`, then passed on a re-run of
+  the same code. I reproduced the failure locally under heavy CPU load (1 in 3): no overload event happened in the
+  fixed 8s window, a timing assumption in the test, not a product bug (memory stayed bounded). Fixed in #54: the test
+  waits for the first overload event (6 of 6 passes under the same load). #54 itself was merged `[skip ci]`, so that
+  change has not run on CI.
+- Nothing after #53 except the commits listed above has run on CI. Run it once before tagging.
 
 ### Real check results
 
 - `gofmt -l .`: prints nothing.
-- `make check` (vet, test, race, build, cross-compiles): exit 0.
+- `make check` (vet, test, race, build, cross-compiles): exit 0, run after #48. Since then, before each merge,
+  `go vet` and the targeted tests ran, and `make lint`, `GOOS=windows go vet ./internal/...` and the full
+  `go test ./...` ran before #56 (all passing). `make check` itself has not been re-run after #56.
+- `make lint`: clean with staticcheck 2026.2.2.
 - `GOOS=windows go vet ./internal/...`: exit 0.
-- Full `go test ./...` before every merge: all packages pass (integration package about 120s).
-- `make lint`: the pinned staticcheck 2025.1.1 could not read Go 1.26 export data, so the pin was bumped to
-  2026.2.2 (#50) and the one finding it reported (SA1019, `go/parser.ParseDir` in `internal/schemas`) was fixed.
-  `make lint` now passes with no output.
 
 ### Limits
 
-- Not run on Windows: the port-holder lookup and preflight (`needs: windows-testing`).
-- Preflight is not an MCP tool and does not run automatically before `watch`.
-- Open: `python` vs `python3` in Django `init` proposals; P003 "password authentication failed" category; gunicorn
-  "Failed to find attribute" cause selection; signal `exit_code -1`.
+- Preflight is a snapshot: a port that is free now can be taken before `watch` starts. Commands built from variables
+  can't be resolved without running a shell, so they are skipped. The Docker check only looks for a socket; engines
+  that keep theirs elsewhere get a warning, not a failure.
+- If a probe succeeds before Kestrel has seen the process exit (milliseconds), the live line still says ready and the
+  crash line follows; the diagnosis (K001) handles that case.
+- `python3` is often missing on Windows; `init` still proposes it and preflight says what to use instead.
+- Not done: FastAPI apps without an `app=` object (nothing to detect), the GitHub composite Action, schemas for
+  `inspect`/`sessions`/`status`, indexed event search, a Windows pinned table, cross-session compare, `init`
+  proposing a free port.
 
 ---
 

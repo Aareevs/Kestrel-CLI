@@ -191,20 +191,24 @@ Windows-enabled pinned status table; an indexed event search.
 
 ---
 
-## v1.2.0 (2026-12, in progress)
+## v1.2.0 (2026-12, prepared)
 
-Scope chosen by the owner after a dogfooding round: all the dogfooding fixes, plus a preflight check. See
-[PROGRESS.md](PROGRESS.md#v120-in-progress-not-released) for the PR list (#35-#48).
+Scope chosen by the owner after a dogfooding round: all the dogfooding fixes, plus a preflight check, then (after
+a second look) the remaining small fixes, more preflight checks, a preflight schema and an opt-in `watch --preflight`.
+See [PROGRESS.md](PROGRESS.md#v120-prepared-not-released) for the PR list (#35-#56).
 
 Decisions:
 
 - **Trust over features.** Every item is a case where Kestrel said something wrong or too little on a real project.
 - **Preflight is read-only** and says "nothing was started". It looks commands up, never runs them, and never prints
-  env values.
+  env values. It is an MCP tool too, and an opt-in gate on `watch` (`--preflight`), not automatic: plain `watch` is
+  unchanged.
 - **Foreign port holders are named, never signalled.**
+- **`init` proposes `python3`**; preflight tells a Windows user to use `python` or `py` when `python3` is missing.
+- **`exit_code -1` stays** (stable JSON) and is documented as "killed by a signal".
+- **A recognized line beats a generic error line** when diagnosis picks the cause.
 - **Releasing stays the owner's call.** No tag, release, tap push or publishing workflow without explicit go-ahead.
-- **CI off** (`[skip ci]`), as in v1.1.0.
+- **CI mostly off** (`[skip ci]`), with two deliberate runs for Windows; one more before tagging.
 
 Not in v1.2.0 (candidates for later): the composite GitHub Action; schemas for `inspect`, `sessions`, `status`; an
-indexed event search; a Windows pinned table; cross-session compare; preflight as an MCP tool or before `watch`;
-a staticcheck pin that works with Go 1.26.
+indexed event search; a Windows pinned table; cross-session compare; `init` proposing a free port.
