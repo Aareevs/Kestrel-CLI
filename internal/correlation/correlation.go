@@ -185,7 +185,7 @@ func (in *Incident) finish(events []api.Event, g *graph.Graph) {
 	for _, s := range in.Services {
 		explained := false
 		for _, u := range in.Services {
-			if u != s && g.DependsOn(s, u) && in.First[u].Seq < in.First[s].Seq {
+			if u != s && g.DependsOn(s, u) && in.First[u].Seq < in.First[s].Seq && !FailsOnItsOwn(in.ByService[s], in.ByService[u]) {
 				explained = true
 				break
 			}
@@ -305,4 +305,43 @@ func (in *Incident) timeline(events []api.Event) []api.TimelineEntry {
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Seq < out[j].Seq })
 	return out
+}
+
+// selfContained are patterns whose cause is inside the process that printed
+// them: a dependency going down cannot produce them.
+var selfContained = map[string]bool{
+	"P013-module-not-found":    true,
+	"P044-python-syntax-error": true,
+	"P001-port-in-use":         true,
+	"P002-bind-permission":     true,
+}
+
+// FailsOnItsOwn reports whether a dependent's anomalies show a cause of its own
+// rather than the upstream going down: it printed a self-contained error (a
+// missing module, a syntax error, its own port clash), or every error it
+// printed is the very error the upstream printed and none of it is a
+// connection failure. The same message in both services is a shared cause
+// (a bad shared setting), not one service breaking the other.
+func FailsOnItsOwn(dependent, upstream []api.Event) bool {
+	upErr := map[string]bool{}
+	for _, e := range upstream {
+		if e.Type == api.EventLogLine && e.Severity.Rank() >= api.SeverityError.Rank() {
+			upErr[e.Fingerprint] = true
+		}
+	}
+	errs, same := 0, 0
+	for _, e := range dependent {
+		switch {
+		case e.Type == api.EventDependencyConnFailed:
+			return false // it reached for a dependency and failed: the link stands
+		case selfContained[e.Attrs.PatternID] || e.Type == api.EventPortBindFailed:
+			return true
+		case e.Type == api.EventLogLine && e.Severity.Rank() >= api.SeverityError.Rank():
+			errs++
+			if e.Fingerprint != "" && upErr[e.Fingerprint] {
+				same++
+			}
+		}
+	}
+	return errs > 0 && same == errs
 }

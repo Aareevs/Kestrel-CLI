@@ -5,6 +5,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/Aareevs/Kestrel-CLI/internal/correlation"
 	"github.com/Aareevs/Kestrel-CLI/internal/graph"
 	"github.com/Aareevs/Kestrel-CLI/pkg/api"
 )
@@ -180,6 +181,9 @@ func (r DependencyDown) Evaluate(c *Context) []api.Hypothesis {
 			if len(x.after) == 0 {
 				continue
 			}
+			if len(x.portHits) == 0 && correlation.FailsOnItsOwn(in.ByService[s], in.ByService[d]) {
+				continue // declared, but nothing it reported points at d: it failed for its own reason
+			}
 			deps = append(deps, x)
 			included[s] = true
 		}
@@ -298,6 +302,9 @@ func (r CrashAfterStart) Evaluate(c *Context) []api.Hypothesis {
 		crash, ok := firstOf(c.Incident, svc, api.EventProcessCrashed)
 		if !ok {
 			continue
+		}
+		if len(c.Incident.Roots) > 0 && !inList(c.Incident.Roots, svc) {
+			continue // a downstream symptom: K002 explains it, it must not compete with the root cause
 		}
 		ready, wasReady := c.readyBefore(svc, crash.Seq)
 		if !wasReady {
@@ -587,4 +594,13 @@ func (r MissingModule) Evaluate(c *Context) []api.Hypothesis {
 		out = append(out, h)
 	}
 	return out
+}
+
+func inList(list []string, s string) bool {
+	for _, x := range list {
+		if x == s {
+			return true
+		}
+	}
+	return false
 }
