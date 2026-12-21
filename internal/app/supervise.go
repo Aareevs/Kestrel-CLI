@@ -138,7 +138,7 @@ func (a *App) Watch(ctx context.Context, names []string, o SuperviseOptions) (*O
 		if s.Command != "" {
 			dir := a.ProjectRoot
 			if s.Dir != "" {
-				dir = filepath.Join(a.ProjectRoot, s.Dir)
+				dir = resolveDir(a.ProjectRoot, s.Dir)
 			}
 			sp.Run = &process.Spec{Shell: s.Command, Dir: dir, Env: childEnv(os.Environ(), env[s.Name])}
 		}
@@ -480,4 +480,14 @@ func (a *App) patternLibrary() (*events.Library, error) {
 		return nil, &UsageError{Err: err}
 	}
 	return lib, nil
+}
+
+// resolveDir resolves a configured working directory. A relative path is
+// relative to the project root; an absolute one is used as written, which is
+// what config validation already accepts.
+func resolveDir(root, dir string) string {
+	if filepath.IsAbs(dir) {
+		return dir
+	}
+	return filepath.Join(root, dir)
 }

@@ -73,6 +73,13 @@ func Start(spec Spec) (*Proc, io.ReadCloser, io.ReadCloser, error) {
 	}
 	cmd.Dir = spec.Dir
 	cmd.Env = spec.Env
+	// Go reports a missing working directory as "fork/exec /bin/sh: no such
+	// file or directory", which blames the shell. Say what is actually wrong.
+	if spec.Dir != "" {
+		if fi, err := os.Stat(spec.Dir); err != nil || !fi.IsDir() {
+			return nil, nil, nil, fmt.Errorf("working directory %q does not exist or is not a directory", spec.Dir)
+		}
+	}
 	outR, outW, err := os.Pipe()
 	if err != nil {
 		return nil, nil, nil, err
