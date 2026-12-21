@@ -233,7 +233,8 @@ func TestCollectorFoldsRepeats(t *testing.T) {
 	want := []string{
 		"boot ×0",
 		"retry 1: dial tcp 127.0.0.1:5432: connect: connection refused ×0",
-		"retry 1: dial tcp 127.0.0.1:5432: connect: connection refused ×13",
+		// The run folds "retry 2…14" into the first line; its summary shows where it ended.
+		"retry 14: dial tcp 127.0.0.1:5432: connect: connection refused ×13",
 		"giving up ×0",
 	}
 	if strings.Join(msgs, "\n") != strings.Join(want, "\n") {
@@ -466,5 +467,45 @@ func TestEnrichRunsOnlyForPortBindFailures(t *testing.T) {
 	}
 	if bind == nil || bind.Attrs.HolderPID != 4242 || bind.Attrs.HolderName != "node" {
 		t.Fatalf("bind failure not enriched: %+v", bind)
+	}
+}
+
+// Lines that differ only in digits fold into one run (that is the point: a
+// retry counter must not flood the log), but the summary has to show where the
+// run got to, not repeat the first line's numbers.
+func TestRepeatSummaryShowsTheLastLineOfTheRun(t *testing.T) {
+	rec := &recorder{}
+	c := New(events.NewStamper(nil), rec, Options{RepeatWindow: time.Minute, RepeatIdle: time.Hour, RepeatFlush: time.Hour})
+	go c.Run()
+	in := "progress step 0\nprogress step 1\nprogress step 2\nprogress step 3\nprogress step 4\n"
+	c.ReadStream("worker", 1, api.SourceStdout, strings.NewReader(in))
+	c.Close()
+	c.Wait()
+	if len(rec.evs) != 2 {
+		t.Fatalf("want first line + one summary, got %d events", len(rec.evs))
+	}
+	first, sum := rec.evs[0], rec.evs[1]
+	if first.Message != "progress step 0" {
+		t.Errorf("first line changed: %q", first.Message)
+	}
+	if sum.Attrs.Repeats != 4 || sum.Message != "progress step 4" {
+		t.Errorf("summary = ×%d %q, want ×4 \"progress step 4\"", sum.Attrs.Repeats, sum.Message)
+	}
+	if sum.Fingerprint != first.Fingerprint {
+		t.Errorf("a summary must keep the run's fingerprint")
+	}
+}
+
+// Truly identical lines are unaffected.
+func TestRepeatSummaryOfIdenticalLinesKeepsTheText(t *testing.T) {
+	rec := &recorder{}
+	c := New(events.NewStamper(nil), rec, Options{RepeatWindow: time.Minute, RepeatIdle: time.Hour, RepeatFlush: time.Hour})
+	go c.Run()
+	c.ReadStream("api", 1, api.SourceStderr, strings.NewReader("dial tcp 127.0.0.1:5432: connection refused\n"+
+		"dial tcp 127.0.0.1:5432: connection refused\ndial tcp 127.0.0.1:5432: connection refused\n"))
+	c.Close()
+	c.Wait()
+	if len(rec.evs) != 2 || rec.evs[1].Message != "dial tcp 127.0.0.1:5432: connection refused" || rec.evs[1].Attrs.Repeats != 2 {
+		t.Fatalf("%+v", rec.evs)
 	}
 }
