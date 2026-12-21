@@ -158,6 +158,23 @@ func Diagnosis(w io.Writer, r *api.DiagnosisReport, o TextOptions) {
 		incidentHeader(w, d.Incident, o)
 		if len(d.Hypotheses) == 0 {
 			fmt.Fprintf(w, "\n  %s no rule matched this incident\n", s.Yellow("Unresolved:"))
+			// Say what did happen: the line or event that opened the incident.
+			// (Process output is data, shown as written, never acted on.)
+			shown := 0
+			for _, e := range d.Incident.Timeline {
+				if e.Role != api.RoleFirstAnomaly && e.Role != api.RoleKey {
+					continue
+				}
+				if shown == 0 {
+					fmt.Fprintf(w, "  %s\n", s.Bold("What was seen"))
+				}
+				if shown == 3 {
+					break
+				}
+				evidenceLine(w, s.Yellow("·"), "    ", api.Evidence{EventID: e.EventID, Time: e.Time, Service: e.Service,
+					Summary: e.Service + ": " + e.Message, Count: e.Count}, o)
+				shown++
+			}
 		}
 		for i, h := range d.Hypotheses {
 			switch {
