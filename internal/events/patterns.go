@@ -218,7 +218,7 @@ var builtinPatterns = []Pattern{
 		Description: "a dependency or module is missing (not installed or wrong path)",
 		Type:        api.EventLogLine,
 		Severity:    api.SeverityError,
-		Re:          regexp.MustCompile(`(?:Error: Cannot find module|ModuleNotFoundError: No module named|ERR_MODULE_NOT_FOUND|cannot find package|no required module provides package|java\.lang\.ClassNotFoundException|NoClassDefFoundError|Could not find or load main class|Unable to access jarfile|Could not load file or assembly|You must install (?:or update )?\.NET|It was not possible to find any compatible framework|Could not find gem|Bundler::GemNotFound|cannot load such file --|Failed opening required|Class "[^"]+" not found)`),
+		Re:          regexp.MustCompile(`(?:Error: Cannot find module|ModuleNotFoundError: No module named|ERR_MODULE_NOT_FOUND|cannot find package|no required module provides package|java\.lang\.ClassNotFoundException|NoClassDefFoundError|Could not find or load main class|Unable to access jarfile|Could not load file or assembly|You must install (?:or update )?\.NET|It was not possible to find any compatible framework|Could not find gem|Bundler::GemNotFound|cannot load such file --|Failed opening required|Class "[^"]+" not found|Error loading ASGI app\. Could not import module|Error: Could not import '[^']+')`),
 		Match: []string{
 			"Error: Cannot find module 'express'", "ModuleNotFoundError: No module named 'django'", "main.go:5:2: no required module provides package github.com/x/y",
 			"Caused by: java.lang.ClassNotFoundException: org.slf4j.LoggerFactory",
@@ -231,6 +231,8 @@ var builtinPatterns = []Pattern{
 			"/app/app.rb:1:in `require': cannot load such file -- sinatra (LoadError)",
 			`PHP Fatal error:  Uncaught Error: Class "App\\Models\\User" not found in /app/x.php:5`,
 			"PHP Fatal error:  Uncaught Error: Failed opening required 'vendor/autoload.php'",
+			`ERROR:    Error loading ASGI app. Could not import module "main".`,
+			"Error: Could not import 'nomod'.",
 		},
 		NoMatch: []string{"loaded module express", "loaded class com.acme.Main"},
 	},
