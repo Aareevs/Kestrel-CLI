@@ -142,3 +142,19 @@ func TestPaneManyServicesAreCapped(t *testing.T) {
 		}
 	}
 }
+
+// A probe answered by another process after our service crashed must not flip
+// the pinned table back to "ready".
+func TestPaneCrashedServiceStaysCrashedWhenAnotherProcessAnswers(t *testing.T) {
+	p := &Pane{svc: map[string]*paneService{"api": {state: "waiting"}}}
+	for _, ev := range []api.Event{
+		{ServiceID: "api", Type: api.EventProcessStarted, Message: "started"},
+		{ServiceID: "api", Type: api.EventProcessCrashed, Severity: api.SeverityError, Message: "crashed (exit code 1)"},
+		{ServiceID: "api", Type: api.EventProbeReady, Message: "answered by another process"},
+	} {
+		p.Observe(ev)
+	}
+	if got := p.svc["api"].state; got != "crashed" {
+		t.Fatalf("state = %q, want crashed", got)
+	}
+}

@@ -286,3 +286,26 @@ func TestNewSupervisorRejectsBadGraphs(t *testing.T) {
 		t.Error("duplicate should fail")
 	}
 }
+
+// A service that died, with its address then answered by some other process:
+// the live line must not read as a healthy start of our service.
+func TestReadyFromAnotherProcessIsNotAHealthyStart(t *testing.T) {
+	port := freePort(t)
+	addr := fmt.Sprintf("127.0.0.1:%d", port)
+	specs := []ServiceSpec{{Name: "api",
+		Run:    &Spec{Argv: []string{fakesvc, "--name", "api", "--exit-after", "50ms", "--exit-code", "1"}},
+		Health: fast(&config.Health{Type: "tcp", Address: addr})}}
+	_, log, cancel, done := harness(t, specs, Options{StopGrace: time.Second})
+	waitEvent(t, log, "api", api.EventProcessCrashed)
+	ln, err := net.Listen("tcp", addr) // someone else takes the port after our process is gone
+	if err != nil {
+		t.Skipf("port taken: %v", err)
+	}
+	defer ln.Close()
+	ev := waitEvent(t, log, "api", api.EventProbeReady)
+	if !strings.Contains(ev.Message, "another process") {
+		t.Errorf("ready message for a dead service: %q", ev.Message)
+	}
+	cancel()
+	<-done
+}
