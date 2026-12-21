@@ -303,7 +303,7 @@ func TestNewAnalyzersAreRegisteredAfterTheBuiltIns(t *testing.T) {
 	for _, a := range registeredAnalyzers() {
 		got = append(got, a.name)
 	}
-	if strings.Join(got, ",") != "node,go,python,jvm,php,ruby,rust,deno,dotnet,elixir" {
+	if strings.Join(got, ",") != "node,go,python,jvm,php,ruby,rust,deno,dotnet,elixir,procfile" {
 		t.Fatalf("analyzers = %v", got)
 	}
 }
