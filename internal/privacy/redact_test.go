@@ -45,6 +45,15 @@ func TestRedact(t *testing.T) {
 		{"telegram 123456789:AA" + strings.Repeat("b", 33) + " ok", strings.Repeat("b", 33), " ok"},
 		{"discord MTA" + strings.Repeat("a", 22) + "." + strings.Repeat("b", 6) + "." + strings.Repeat("c", 27) + " ok", strings.Repeat("c", 27), " ok"},
 		{"AccountName=x;AccountKey=" + strings.Repeat("a", 40) + "==;EndpointSuffix=core.windows.net", strings.Repeat("a", 40), "EndpointSuffix=core.windows.net"},
+		{"DB_PASS=zzFakeDbPass99 next", "zzFakeDbPass99", "DB_PASS="},
+		{"db_pass: fakeyamlpass1 next", "fakeyamlpass1", "db_pass:"},
+		{"{'DB_PASS': 'zzFakeDbPass99', 'user': 'bob'}", "zzFakeDbPass99", "'user': 'bob'"},
+		{"user_pass=ff passphrase=correct-horse pass=ee", "correct-horse", "passphrase="},
+		{"pass=ee next", "ee next", "pass="},
+		// Built at run time so no secret-shaped literal is committed (push protection).
+		{"hook https://hooks.slack." + "com/services/T0" + "1ABCDEF12/B02" + "GHIJKL34/" + strings.Repeat("a", 24) + " ok", strings.Repeat("a", 24), " ok"},
+		{"hook https://discord." + "com/api/webhooks/" + strings.Repeat("1", 18) + "/" + strings.Repeat("b", 30) + " ok", strings.Repeat("b", 30), " ok"},
+		{"Password for user postgres: fakeInteractivePw1", "fakeInteractivePw1", "Password for user postgres:"},
 		{"ADMIN_KEY=letmein-admin-1234 next", "letmein-admin-1234", "ADMIN_KEY="},
 		{"SUPABASE_SERVICE_ROLE_KEY: opaquevalue9 next", "opaquevalue9", "SUPABASE_SERVICE_ROLE_KEY:"},
 		{"-----BEGIN RSA PRIVATE KEY-----MIIEow...-----END RSA PRIVATE KEY-----", "MIIEow", ""},
@@ -77,6 +86,8 @@ func TestRedactLeavesOrdinaryTextAlone(t *testing.T) {
 		"secret rotation scheduled for tomorrow",
 		"secret /usr/local/share",
 		"sort key is KEY_NAME and the PRIMARY_KEY column",
+		"bypass=true compass=north passes=4 password_reset_sent=1 pass through the gate",
+		"the Password for this account was reset",
 		"module Foo.Bar.Baz loaded",
 		"https://abcdef0123456789abcdef0123456789@o123.ingest.sentry.io/456 (a Sentry DSN key is public by design)",
 	} {
@@ -129,5 +140,40 @@ func TestStreamPrivateKeyBlock(t *testing.T) {
 	}
 	if out[0] != "loading key:" || out[5] != "after the key" || !strings.HasSuffix(out[4], " done") {
 		t.Fatalf("surrounding lines changed:\n%s", joined)
+	}
+}
+
+// Pydantic prints a validation error over two lines: the field name, then the
+// message with the offending input. The input is the secret when the field is.
+func TestStreamRedactsPydanticInputOfASecretField(t *testing.T) {
+	st := Default.NewStream()
+	in := []string{
+		"1 validation error for Settings",
+		"password",
+		"  String should have at least 12 characters [type=string_too_short, input_value='Tr0ub4dor&3fake', input_type=str]",
+		"port",
+		"  Input should be a valid integer [type=int_parsing, input_value='abc', input_type=str]",
+	}
+	var out []string
+	for _, l := range in {
+		out = append(out, st.Line(l))
+	}
+	if strings.Contains(out[2], "Tr0ub4dor") || !strings.Contains(out[2], "input_value=[REDACTED:secret]") || !strings.Contains(out[2], "input_type=str") {
+		t.Errorf("secret field input not redacted cleanly: %q", out[2])
+	}
+	if out[4] != in[4] {
+		t.Errorf("a non-secret field's input must stay readable: %q", out[4])
+	}
+}
+
+// The field-name line must be the line right before; a secret name further up
+// doesn't redact an unrelated later error.
+func TestStreamPydanticRuleOnlyLooksAtThePreviousLine(t *testing.T) {
+	st := Default.NewStream()
+	st.Line("password")
+	st.Line("something else entirely")
+	l := "  Input should be a valid integer [type=int_parsing, input_value='abc', input_type=str]"
+	if got := st.Line(l); got != l {
+		t.Errorf("got %q", got)
 	}
 }
