@@ -112,7 +112,9 @@ pattern claims one of your `Match` examples.
 | `P010-node-uncaught` | `log_line` (fatal) | uncaught exceptions, unhandled promise rejections |
 | `P042-node-error-location` | `log_line` (warn) | the `node:internal/…:N` line Node prints before an uncaught error (it points at the error but isn't it) |
 | `P011-python-traceback` | `log_line` (error) | `Traceback (most recent call last):` |
-| `P013-module-not-found` | `log_line` (error) | missing Node/Python modules, missing Go packages, missing Java classes (`ClassNotFoundException`, `NoClassDefFoundError`, "Could not find or load main class", "Unable to access jarfile"), .NET assemblies and runtimes, Ruby gems and `LoadError`, PHP `vendor/autoload.php` and missing classes |
+| `P044-python-syntax-error` | `log_line` (error) | `SyntaxError:`, `IndentationError:`, `TabError:` at line start |
+| `P043-python-exception` | `log_line` (error) | the last line of a Python traceback (`KeyError: 'X'`, `sqlite3.OperationalError: …`, `pydantic_core…ValidationError: …`), or any line that starts with a class name ending in `Error` or `Exception`. Runs after the specific patterns, so a line they know keeps their classification. `KeyboardInterrupt` is deliberately not matched |
+| `P013-module-not-found` | `log_line` (error) | missing Node/Python modules (including uvicorn's "Error loading ASGI app. Could not import module" and Flask's "Could not import 'x'"), missing Go packages, missing Java classes (`ClassNotFoundException`, `NoClassDefFoundError`, "Could not find or load main class", "Unable to access jarfile"), .NET assemblies and runtimes, Ruby gems and `LoadError`, PHP `vendor/autoload.php` and missing classes |
 | `P014-test-failed` | `test_failed` | `go test`, Jest, pytest, Maven Surefire (`Tests run: …, Failures: 1`) and Gradle (`3 tests completed, 1 failed`, `> Task :test FAILED`), `dotnet test` (`Failed!  - Failed: 1`), RSpec and Minitest, and PHPUnit (`FAILURES!`) failure summaries |
 | `P016-spring-port-in-use` | `port_bind_failed` | Spring Boot's "Web server failed to start. Port 8080 was already in use." |
 | `P017-spring-startup-failed` | `log_line` (error) | `APPLICATION FAILED TO START`, "Application run failed", `BeanCreationException`, `UnsatisfiedDependencyException` |
@@ -139,7 +141,7 @@ pattern claims one of your `Match` examples.
 | `P038-compose-config-invalid` | `log_line` (error) | no Compose file, undefined network/volume/service, YAML errors, unknown properties |
 | `P039-docker-name-conflict` | `log_line` (error) | "The container name … is already in use" |
 | `P040-compose-dependency-failed` | `log_line` (error) | "dependency failed to start: container db-1 is unhealthy / exited" |
-| `P041-container-exited` | `log_line` (error) | `api-1 exited with code 137`: any failure code, but not `0` or `143` (a normal stop) |
+| `P041-container-exited` | `log_line` (error) | `api-1 exited with code 137`: a Compose container name (`<service>-<n>` or `<service>_<n>`) and any failure code, but not `0` or `143` (a normal stop). gunicorn's `Worker (pid:123) exited with code 4` is not a container and is not matched |
 | `L001-listening` | `log_line` (info) | announced listen addresses (`Listening on :8080`, Vite `Local:`, Uvicorn, Django, Flask, Next.js, Spring's `Tomcat started on port(s): 8080`, Ktor's `Responding at …`, Rocket's `has launched from`, PHP's built-in server). Used by `run` to auto-probe the port |
 
 The table is in match order: `P012` is checked before `P009` so `fatal error: runtime: out of memory` counts as
