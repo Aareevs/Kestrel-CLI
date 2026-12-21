@@ -44,6 +44,9 @@ type Options struct {
 	ExitWhenDone bool
 	// OnChange is called after any liveness or readiness change.
 	OnChange func()
+	// PortHolder describes who holds a local port ("node (pid 72853)"), or
+	// returns "" when unknown. Read-only; may be nil.
+	PortHolder func(ctx context.Context, port int) string
 }
 
 type service struct {
@@ -58,6 +61,7 @@ type service struct {
 	started   time.Time
 	changed   time.Time
 	autoProbe bool
+	preheld   int // a local port that was already in use when the service started
 	readers   sync.WaitGroup
 	pipes     []io.Closer
 }
@@ -203,8 +207,12 @@ func (s *Supervisor) Run(ctx context.Context) {
 			break
 		}
 		if svc.spec.Run != nil {
+			port, held := s.portHeldBeforeStart(svc)
 			if s.start(svc) {
 				started++
+			}
+			if held {
+				s.notePreheld(ctx, svc, port)
 			}
 		}
 		if svc.spec.Health != nil {
@@ -238,6 +246,42 @@ func (s *Supervisor) Run(ctx context.Context) {
 		<-ctx.Done()
 	}
 	s.shutdown()
+}
+
+// portHeldBeforeStart reports whether something already accepts connections on
+// the local port this service's health check probes, just before it is started.
+// A bind failure is then likely, or, worse, the probe is answered by that other
+// process and reads as this service being ready.
+func (s *Supervisor) portHeldBeforeStart(svc *service) (int, bool) {
+	host, port, ok := health.LocalPort(svc.spec.Health)
+	if !ok {
+		return 0, false
+	}
+	for _, h := range []string{host, "::1"} {
+		if h == "::1" && host != "127.0.0.1" {
+			continue
+		}
+		if c, err := net.DialTimeout("tcp", net.JoinHostPort(h, strconv.Itoa(port)), 400*time.Millisecond); err == nil {
+			c.Close()
+			return port, true
+		}
+	}
+	return 0, false
+}
+
+func (s *Supervisor) notePreheld(ctx context.Context, svc *service, port int) {
+	who := "another process"
+	if s.opts.PortHolder != nil {
+		if d := s.opts.PortHolder(ctx, port); d != "" {
+			who = d
+		}
+	}
+	svc.mu.Lock()
+	svc.preheld = port
+	svc.mu.Unlock()
+	s.emit(svc, api.EventLogLine, api.SeverityWarn,
+		fmt.Sprintf("port %d was already in use by %s before %s started, so its readiness probe can be answered by that process", port, who, svc.spec.Name),
+		api.Attrs{Port: port})
 }
 
 func (s *Supervisor) start(svc *service) bool {
@@ -333,10 +377,12 @@ func (s *Supervisor) startMonitor(svc *service, pr health.Prober, pol health.Pol
 			// Our own process is already gone, so whatever answered is
 			// another process holding this address: not a healthy start.
 			svc.mu.Lock()
-			live := svc.liveness
+			live, pre := svc.liveness, svc.preheld
 			svc.mu.Unlock()
 			if live == api.LivenessCrashed || live == api.LivenessExited {
 				msg = "answered by another process: " + pr.String() + " responded, but " + svc.spec.Name + " is not running (" + ch.Result.Detail + ")"
+			} else if pre != 0 {
+				msg += fmt.Sprintf(" (port %d was already in use before start: this may be the other process)", pre)
 			}
 		}
 		s.emit(svc, ch.Type, sev, msg, api.Attrs{HTTPStatus: ch.Result.HTTPStatus, DurationMS: ch.Result.Latency.Milliseconds()})

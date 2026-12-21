@@ -309,3 +309,59 @@ func TestReadyFromAnotherProcessIsNotAHealthyStart(t *testing.T) {
 	cancel()
 	<-done
 }
+
+// Found by dogfooding: a vite dev server started while another process already
+// held its port, and the probe was answered by that process, so "ready" appeared
+// before the service had said anything. The supervisor now notes the port was
+// already in use, and marks the ready line.
+func TestPortAlreadyHeldBeforeStartIsNoted(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	go func() {
+		for {
+			c, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			c.Close()
+		}
+	}()
+	addr := ln.Addr().String()
+	specs := []ServiceSpec{{Name: "web",
+		Run:    &Spec{Argv: []string{fakesvc, "--name", "web"}},
+		Health: fast(&config.Health{Type: "tcp", Address: addr})}}
+	_, log, cancel, done := harness(t, specs, Options{StopGrace: time.Second,
+		PortHolder: func(context.Context, int) string { return "node (pid 4242)" }})
+	ready := waitEvent(t, log, "web", api.EventProbeReady)
+	if !strings.Contains(ready.Message, "already in use before start") {
+		t.Errorf("ready line should say the port was already held: %q", ready.Message)
+	}
+	i, warn := log.find("web", api.EventLogLine)
+	if i < 0 || warn.Severity != api.SeverityWarn || !strings.Contains(warn.Message, "node (pid 4242)") || warn.Attrs.Port == 0 {
+		t.Errorf("no warning naming the holder:\n%s", log.dump())
+	}
+	cancel()
+	<-done
+}
+
+// A free port gets no note.
+func TestFreePortGetsNoPreheldNote(t *testing.T) {
+	port := freePort(t)
+	addr := fmt.Sprintf("127.0.0.1:%d", port)
+	specs := []ServiceSpec{{Name: "web",
+		Run:    &Spec{Argv: []string{fakesvc, "--name", "web", "--listen", addr}},
+		Health: fast(&config.Health{Type: "tcp", Address: addr})}}
+	_, log, cancel, done := harness(t, specs, Options{StopGrace: time.Second})
+	ready := waitEvent(t, log, "web", api.EventProbeReady)
+	if strings.Contains(ready.Message, "already in use") {
+		t.Errorf("free port, but: %q", ready.Message)
+	}
+	if i, w := log.find("web", api.EventLogLine); i >= 0 && w.Severity == api.SeverityWarn {
+		t.Errorf("unexpected warning: %+v", w)
+	}
+	cancel()
+	<-done
+}

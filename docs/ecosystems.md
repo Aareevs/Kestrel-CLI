@@ -16,7 +16,7 @@ Anything is supervised by `kestrel run -- <command>` or a hand-written `kestrel.
 
 | Stack | Detection reads | Failure recognition (pattern IDs) | Next-step advice |
 |---|---|---|---|
-| **Node.js** (Vite, Next.js, Nuxt, Astro, SvelteKit, Remix, Angular, CRA, NestJS, Express, Fastify, Koa, Hono, Expo, React Native) | `package.json` scripts and dependencies, lockfiles, framework config files, dev-server proxies | `P010` uncaught exception / unhandled rejection, `P042` Node's error-location line, `P013` module not found, `P014` Jest, shared `P001`-`P008`, `P012` | missing module: install dependencies; port in use: `lsof` |
+| **Node.js** (Vite, Next.js, Nuxt, Astro, SvelteKit, Remix, Angular, CRA, NestJS, Express, Fastify, Koa, Hono, Expo, React Native) | `package.json` scripts and dependencies, lockfiles, framework config files, dev-server proxies | `P047` missing script, `P048` missing package.json, `P010` uncaught exception / unhandled rejection, `P042` Node's error-location line, `P013` module not found, `P014` Jest, shared `P001`-`P008`, `P012` | missing module: install dependencies; port in use: `lsof` |
 | **Bun** (Elysia, `Bun.serve`) | `bun.lock(b)`, `bunfig.toml`, entry files | as Node | as Node |
 | **Deno** (Fresh, Oak, Hono, `Deno.serve`) | `deno.json(c)` tasks, `Deno.serve` entry files | shared patterns only | generic |
 | **Go** (gin, echo, fiber, chi, `net/http`) | `go.mod`, `main.go`, health routes in code | `P009` panic / fatal error, `P013` missing package, `P014` `go test`, `P006` `dial tcp`, `P007`, `P008` | missing package: `go mod download` |
