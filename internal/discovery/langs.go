@@ -3,6 +3,7 @@ package discovery
 import (
 	"bytes"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/Aareevs/Kestrel-CLI/pkg/api"
@@ -19,9 +20,10 @@ var pythonLibs = []struct{ lib, kind string }{
 
 var (
 	pyProjectNameRe = regexp.MustCompile(`(?m)^\s*name\s*=\s*["']([^"']+)["']`)
-	fastAPIVarRe    = regexp.MustCompile(`(?m)^(\w+)\s*=\s*FastAPI\(`)
-	flaskVarRe      = regexp.MustCompile(`(?m)^(\w+)\s*=\s*Flask\(`)
-	pyRunPortRe     = regexp.MustCompile(`\.run\([^)]*port\s*=\s*(\d{2,5})`)
+	// "app = FastAPI(" and the annotated form "app: FastAPI = FastAPI(".
+	fastAPIVarRe = regexp.MustCompile(`(?m)^(\w+)\s*(?::\s*[\w.\[\]]+\s*)?=\s*FastAPI\(`)
+	flaskVarRe   = regexp.MustCompile(`(?m)^(\w+)\s*(?::\s*[\w.\[\]]+\s*)?=\s*Flask\(`)
+	pyRunPortRe  = regexp.MustCompile(`\.run\([^)]*port\s*=\s*(\d{2,5})`)
 )
 
 // pyDepRe matches a package name as a whole token in a dependency file.
@@ -114,6 +116,11 @@ func (s *scanner) analyzePython(dir string) []*candidate {
 			if b, ok := s.readSeen(joinRel(dir, entry)); ok {
 				if p, l := findPort(b, pyRunPortRe); p > 0 {
 					c.offerPort(p, api.ConfidenceMedium, api.Source{File: joinRel(dir, entry), Line: l, Note: "app.run port"})
+					// `flask run` ignores the port passed to app.run() (that only
+					// applies to `python app.py`), so the command must say it.
+					if p != 5000 {
+						c.setCommand(c.Command.Value+" --port "+strconv.Itoa(p), api.ConfidenceMedium, src)
+					}
 				}
 			}
 			c.offerPort(5000, api.ConfidenceMedium, api.Source{File: joinRel(dir, entry), Note: "flask run default port"})
