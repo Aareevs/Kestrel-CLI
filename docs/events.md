@@ -102,8 +102,8 @@ pattern claims one of your `Match` examples.
 | `P025-dotnet-bind-failed` | `port_bind_failed` | ASP.NET Core Kestrel's "Failed to bind to address http://…:5000" (before `P001`, so the port is captured) |
 | `P001-port-in-use` | `port_bind_failed` | `address already in use`, `EADDRINUSE`, "Port N is in use", Windows "Only one usage of each socket address" |
 | `P002-bind-permission` | `port_bind_failed` | `listen EACCES`, `bind: permission denied` |
-| `P003-postgres-unavailable` | `dependency_conn_failed` | libpq/psql and Ruby `PG::ConnectionBad` connection failures, "database system is starting up", missing database/role, auth failures |
-| `P004-mysql-unavailable` | `dependency_conn_failed` | "Can't connect to MySQL server", `ER_ACCESS_DENIED_ERROR`, `ER_BAD_DB_ERROR` |
+| `P003-postgres-unavailable` | `dependency_conn_failed` | libpq/psql and Ruby `PG::ConnectionBad` connection failures, "database system is starting up" (rejected logins and missing databases/roles are `P045`) |
+| `P004-mysql-unavailable` | `dependency_conn_failed` | "Can't connect to MySQL server" (access denied and bad database are `P045`) |
 | `P005-redis-unavailable` | `dependency_conn_failed` | "Could not connect to Redis", `redis.exceptions.ConnectionError`, ioredis errors |
 | `P006-connection-refused` | `dependency_conn_failed` | Go `dial tcp …: connection refused`, Node `ECONNREFUSED`, Ruby `Connection refused - connect(2) for … port N`, dev-server proxy errors |
 | `P007-host-not-found` | `dependency_conn_failed` | `ENOTFOUND`, `no such host`, "Name or service not known", "could not translate host name" |
@@ -113,6 +113,8 @@ pattern claims one of your `Match` examples.
 | `P010-node-uncaught` | `log_line` (fatal) | uncaught exceptions, unhandled promise rejections |
 | `P042-node-error-location` | `log_line` (warn) | the `node:internal/…:N` line Node prints before an uncaught error (it points at the error but isn't it) |
 | `P011-python-traceback` | `log_line` (error) | `Traceback (most recent call last):` |
+| `P045-db-login-rejected` | `log_line` (error) | the database answered but refused: Postgres `password authentication failed`, `role`/`database "x" does not exist`, MySQL `ER_ACCESS_DENIED_ERROR` / `ER_BAD_DB_ERROR`, Django `(1045, "Access denied for user …")`. A credentials or setup problem, so it is not a `dependency_conn_failed` (the server is up). Runs before `P003`/`P004` |
+| `P046-gunicorn-app-load` | `log_line` (error) | gunicorn could not load the app: `Failed to find attribute 'app' in 'main'`, `Failed to parse '…' as an attribute name or function call`, `class uri … invalid or not found`. Diagnosis prefers this over gunicorn's later generic `Reason: App failed to load.` |
 | `P044-python-syntax-error` | `log_line` (error) | `SyntaxError:`, `IndentationError:`, `TabError:` at line start |
 | `P043-python-exception` | `log_line` (error) | the last line of a Python traceback (`KeyError: 'X'`, `sqlite3.OperationalError: …`, `pydantic_core…ValidationError: …`), or any line that starts with a class name ending in `Error` or `Exception`. Runs after the specific patterns, so a line they know keeps their classification. `KeyboardInterrupt` is deliberately not matched |
 | `P013-module-not-found` | `log_line` (error) | missing Node/Python modules (including uvicorn's "Error loading ASGI app. Could not import module" and Flask's "Could not import 'x'"), missing Go packages, missing Java classes (`ClassNotFoundException`, `NoClassDefFoundError`, "Could not find or load main class", "Unable to access jarfile"), .NET assemblies and runtimes, Ruby gems and `LoadError`, PHP `vendor/autoload.php` and missing classes |

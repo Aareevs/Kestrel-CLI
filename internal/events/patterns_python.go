@@ -53,6 +53,51 @@ func init() {
 			},
 			Priority: PriorityDefault - 1,
 		},
+		{
+			ID:          "P045-db-login-rejected",
+			Description: "a database was reached but refused the login, or the user or database named does not exist: a credentials or setup problem, not a server that is down",
+			Type:        api.EventLogLine,
+			Severity:    api.SeverityError,
+			Re: regexp.MustCompile(`(?i)(?:password authentication failed for user` +
+				`|FATAL:\s+(?:role|database) "[^"]+" does not exist` +
+				`|pq: database "[^"]+" does not exist` +
+				`|ER_ACCESS_DENIED_ERROR|ER_BAD_DB_ERROR` +
+				`|\(1045, ["']Access denied for user)`),
+			Match: []string{
+				`FATAL:  password authentication failed for user "app"`,
+				`psycopg2.OperationalError: connection to server at "localhost" (::1), port 5432 failed: FATAL:  password authentication failed for user "postgres"`,
+				`FATAL:  role "app" does not exist`,
+				`pq: database "orders" does not exist`,
+				"Error: ER_ACCESS_DENIED_ERROR: Access denied for user 'root'@'localhost'",
+				"django.db.utils.OperationalError: (1045, \"Access denied for user 'app'@'localhost' (using password: YES)\")",
+			},
+			NoMatch: []string{
+				"FATAL:  the database system is starting up",
+				"could not connect to server: Connection refused",
+				"authentication succeeded for user app",
+			},
+			Priority: 250,
+		},
+		{
+			ID:          "P046-gunicorn-app-load",
+			Description: "gunicorn could not load the application it was told to run (wrong module or attribute name)",
+			Type:        api.EventLogLine,
+			Severity:    api.SeverityError,
+			Re: regexp.MustCompile(`^(?:Failed to find attribute '[^']*' in '[^']*'` +
+				`|Failed to parse '[^']*' as an attribute name or function call` +
+				`|Error: class uri '[^']*' invalid or not found` +
+				`|Failed to find application object '[^']*' in '[^']*')`),
+			Match: []string{
+				"Failed to find attribute 'app' in 'main'.",
+				"Failed to parse 'create_app()' as an attribute name or function call.",
+				"Failed to find application object 'application' in 'wsgi'",
+			},
+			NoMatch: []string{
+				"[2026-12-21 10:00:00 +0000] [4243] [INFO] Booting worker with pid: 4243",
+				"Reason: App failed to load.",
+			},
+			Priority: 1602,
+		},
 	} {
 		MustRegister(p)
 	}

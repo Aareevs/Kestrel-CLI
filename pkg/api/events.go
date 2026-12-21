@@ -74,9 +74,9 @@ const (
 // Attrs holds typed optional event attributes.
 type Attrs struct {
 	Port       int    `json:"port,omitempty"`
-	Target     string `json:"target,omitempty"` // host:port or service a connection was aimed at
-	ExitCode   *int   `json:"exit_code,omitempty"`
-	Signal     string `json:"signal,omitempty"`
+	Target     string `json:"target,omitempty"`    // host:port or service a connection was aimed at
+	ExitCode   *int   `json:"exit_code,omitempty"` // -1 when the process was killed by a signal; signal names it
+	Signal     string `json:"signal,omitempty"`    // e.g. SIGKILL; set with exit_code -1
 	HTTPStatus int    `json:"http_status,omitempty"`
 	DurationMS int64  `json:"duration_ms,omitempty"`
 	PatternID  string `json:"pattern_id,omitempty"`
