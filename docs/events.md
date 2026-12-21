@@ -19,7 +19,7 @@ only from events, so every claim they make can cite the IDs of the events behind
 | `severity` | `debug`, `info`, `warn`, `error`, `fatal`. |
 | `message` | The line or description. **Already redacted.** |
 | `source` | `stdout`, `stderr`, `probe`, `supervisor`, `kestrel`. |
-| `attrs` | Typed optional attributes: `port`, `target`, `exit_code`, `signal`, `http_status`, `duration_ms`, `pattern_id`, `repeats`, `dropped`, `truncated`, `requested`. |
+| `attrs` | Typed optional attributes: `port`, `target`, `exit_code`, `signal`, `http_status`, `duration_ms`, `pattern_id`, `repeats`, `dropped`, `truncated`, `requested`, `holder_pid`, `holder_name` (the process that held the port when a `port_bind_failed` was seen; read-only lookup, command name only). |
 | `fingerprint` | Hash of the normalized message (numbers, timestamps, UUIDs, and hex IDs removed). Used for repetition detection. |
 
 ## Types

@@ -17,6 +17,7 @@ import (
 	"github.com/Aareevs/Kestrel-CLI/internal/config"
 	"github.com/Aareevs/Kestrel-CLI/internal/events"
 	"github.com/Aareevs/Kestrel-CLI/internal/health"
+	"github.com/Aareevs/Kestrel-CLI/internal/portholder"
 	"github.com/Aareevs/Kestrel-CLI/internal/privacy"
 	"github.com/Aareevs/Kestrel-CLI/internal/process"
 	"github.com/Aareevs/Kestrel-CLI/pkg/api"
@@ -303,7 +304,7 @@ func (a *App) supervise(ctx context.Context, mode string, specs []process.Servic
 
 	state := newStateWriter(a.ProjectRoot, stamper.SessionID, mode, a.Now())
 	var sup *process.Supervisor
-	coll := collectors.New(stamper, collectors.SinkFunc(func(ev api.Event) { sup.Sink(emit).Emit(ev) }), collectors.Options{Redactor: red, Patterns: lib})
+	coll := collectors.New(stamper, collectors.SinkFunc(func(ev api.Event) { sup.Sink(emit).Emit(ev) }), collectors.Options{Redactor: red, Patterns: lib, Enrich: enrichPortHolder})
 	sup, err = process.NewSupervisor(specs, coll, process.Options{
 		StopGrace:    o.StopGrace,
 		ExitWhenDone: exitWhenDone,
@@ -490,4 +491,13 @@ func resolveDir(root, dir string) string {
 		return dir
 	}
 	return filepath.Join(root, dir)
+}
+
+// enrichPortHolder records who holds the port a service failed to bind. It is a
+// read-only lookup bounded by a short timeout, and it only runs on the rare
+// bind-failure event.
+func enrichPortHolder(ev *api.Event) {
+	if h, ok := portholder.Lookup(context.Background(), ev.Attrs.Port); ok {
+		ev.Attrs.HolderPID, ev.Attrs.HolderName = h.PID, h.Name
+	}
 }

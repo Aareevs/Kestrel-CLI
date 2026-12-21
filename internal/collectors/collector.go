@@ -45,6 +45,10 @@ type Options struct {
 	// Patterns classifies lines. Nil means the built-in library; a project
 	// passes its own (built-ins plus the patterns in kestrel.yaml).
 	Patterns *events.Library
+	// Enrich, if set, may add facts to an event right after it is classified
+	// and before it is delivered (the port holder of a bind failure). It runs
+	// on the stream's reader goroutine, so it must be quick and must not block.
+	Enrich func(*api.Event)
 }
 
 func (o *Options) defaults() {
@@ -181,6 +185,9 @@ func (c *Collector) ReadStream(service string, pid int, src api.EventSource, r i
 				Target:    cl.Target,
 				Truncated: truncated > 0,
 			},
+		}
+		if c.opts.Enrich != nil && ev.Type == api.EventPortBindFailed && ev.Attrs.Port > 0 {
+			c.opts.Enrich(&ev)
 		}
 		d.add(ev)
 	})
