@@ -259,3 +259,63 @@ func TestPreflightSuggestsPythonWhenPython3IsMissing(t *testing.T) {
 		t.Fatalf("no alternative exists, so no suggestion: %+v", c)
 	}
 }
+
+func TestPreflightDotenvWarning(t *testing.T) {
+	cfg := &config.Config{Services: []config.Service{{Name: "web", Command: "node server.js"}}}
+	env := testEnv([]string{"node"}, map[string]string{"/p/.env.example": "A=1"}, nil, nil)
+	r := runPreflight(context.Background(), cfg, "/p", env)
+	if c := find(r, "web", "env-file"); c == nil || c.Status != api.CheckWarn || !r.OK {
+		t.Fatalf("missing .env: %+v ok=%v", c, r.OK)
+	}
+	env = testEnv([]string{"node"}, map[string]string{"/p/.env.example": "A=1", "/p/.env": "A=2"}, nil, nil)
+	if c := find(runPreflight(context.Background(), cfg, "/p", env), "web", "env-file"); c != nil {
+		t.Fatalf("a .env exists: %+v", c)
+	}
+	// No example file, nothing to say.
+	if c := find(runPreflight(context.Background(), cfg, "/p", testEnv([]string{"node"}, nil, nil, nil)), "web", "env-file"); c != nil {
+		t.Fatalf("%+v", c)
+	}
+}
+
+func TestPreflightDockerSocket(t *testing.T) {
+	cfg := &config.Config{Services: []config.Service{{Name: "stack", Command: "docker compose up"}}}
+	r := runPreflight(context.Background(), cfg, "/p", testEnv([]string{"docker"}, nil, nil, nil))
+	if c := find(r, "stack", "docker"); c == nil || c.Status != api.CheckWarn || !r.OK {
+		t.Fatalf("no socket: %+v ok=%v", c, r.OK)
+	}
+	env := testEnv([]string{"docker"}, map[string]string{"/Users/me/.colima/default/docker.sock": "sock"}, map[string]string{"HOME": "/Users/me"}, nil)
+	if c := find(runPreflight(context.Background(), cfg, "/p", env), "stack", "docker"); c == nil || c.Status != api.CheckOK {
+		t.Fatalf("colima socket: %+v", c)
+	}
+	// A remote engine can't be checked from here.
+	env = testEnv([]string{"docker"}, nil, map[string]string{"DOCKER_HOST": "tcp://build:2375"}, nil)
+	if c := find(runPreflight(context.Background(), cfg, "/p", env), "stack", "docker"); c != nil {
+		t.Fatalf("remote engine: %+v", c)
+	}
+	// Not docker, no check.
+	other := &config.Config{Services: []config.Service{{Name: "web", Command: "node x.js"}}}
+	if c := find(runPreflight(context.Background(), other, "/p", testEnv([]string{"node"}, nil, nil, nil)), "web", "docker"); c != nil {
+		t.Fatalf("%+v", c)
+	}
+}
+
+func TestPreflightRemoteHostResolution(t *testing.T) {
+	cfg := &config.Config{Services: []config.Service{svc("api", "", "https://api.internal.example/health", nil), svc("db", "", "http://localhost:5432/", nil)}}
+	env := testEnv(nil, nil, nil, nil)
+	var asked []string
+	env.resolve = func(_ context.Context, host string) error {
+		asked = append(asked, host)
+		return errors.New("no such host")
+	}
+	r := runPreflight(context.Background(), cfg, "/p", env)
+	if c := find(r, "api", "host"); c == nil || c.Status != api.CheckWarn || !strings.Contains(c.Message, "api.internal.example") {
+		t.Fatalf("%+v", c)
+	}
+	if len(asked) != 1 { // localhost is never looked up
+		t.Fatalf("looked up %v", asked)
+	}
+	env.resolve = func(context.Context, string) error { return nil }
+	if c := find(runPreflight(context.Background(), cfg, "/p", env), "api", "host"); c != nil {
+		t.Fatalf("resolves, so no finding: %+v", c)
+	}
+}

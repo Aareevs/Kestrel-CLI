@@ -3,7 +3,7 @@ package api
 // PreflightCheck is one thing `kestrel preflight` looked at for one service.
 type PreflightCheck struct {
 	Service string      `json:"service"`
-	Name    string      `json:"name"` // command | script | dependencies | port | env
+	Name    string      `json:"name"` // command | script | dependencies | port | env | env-file | docker | host
 	Status  CheckStatus `json:"status"`
 	Message string      `json:"message"`
 	Hint    string      `json:"hint,omitempty"`

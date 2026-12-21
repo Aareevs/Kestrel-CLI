@@ -45,6 +45,7 @@ type preflightEnv struct {
 	readFile  func(string) ([]byte, error)
 	listening func(host string, port int) bool
 	holder    func(ctx context.Context, port int) (portholder.Holder, bool)
+	resolve   func(ctx context.Context, host string) error // nil: DNS is not checked
 }
 
 func realPreflightEnv() preflightEnv {
@@ -63,6 +64,12 @@ func realPreflightEnv() preflightEnv {
 			return true
 		},
 		holder: portholder.Lookup,
+		resolve: func(ctx context.Context, host string) error {
+			ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+			defer cancel()
+			_, err := net.DefaultResolver.LookupHost(ctx, host)
+			return err
+		},
 	}
 }
 
@@ -82,7 +89,10 @@ func runPreflight(ctx context.Context, cfg *config.Config, root string, env pref
 		if started {
 			checkCommands(s, dir, env, add)
 			checkNodeProject(s, dir, root, env, add)
+			checkDotenv(s, dir, env, add)
+			checkDocker(s, env, add)
 		}
+		checkRemoteHost(ctx, s, env, add)
 		checkEnvRefs(s, env, add)
 		if port, host, ok := servicePort(s); ok {
 			if started {
@@ -412,5 +422,100 @@ func checkPort(ctx context.Context, s config.Service, host string, port int, sta
 		add(s.Name, "port", api.CheckOK, fmt.Sprintf("something is listening on port %d (observed, not started by Kestrel)", port), "")
 	default:
 		add(s.Name, "port", api.CheckWarn, fmt.Sprintf("nothing is listening on port %d; %s is observed, not started by Kestrel", port, s.Name), "start it yourself before relying on its probe")
+	}
+}
+
+// checkDotenv warns when a project ships .env.example but has no .env: the
+// usual reason a freshly cloned project starts and then fails on a missing
+// variable. Only names of files are looked at, never their contents.
+func checkDotenv(s config.Service, dir string, env preflightEnv, add func(svc, name string, st api.CheckStatus, msg, hint string)) {
+	exists := func(name string) bool { _, err := env.stat(filepath.Join(dir, name)); return err == nil }
+	var example string
+	for _, n := range []string{".env.example", ".env.sample", ".env.template"} {
+		if exists(n) {
+			example = n
+			break
+		}
+	}
+	if example == "" {
+		return
+	}
+	for _, n := range []string{".env", ".env.local", ".env.development", ".env.development.local"} {
+		if exists(n) {
+			return
+		}
+	}
+	add(s.Name, "env-file", api.CheckWarn, fmt.Sprintf("%s has %s but no .env file", s.Name, example),
+		"copy "+example+" to .env and fill in the values")
+}
+
+// dockerPrograms are commands that need a container engine's socket.
+var dockerPrograms = map[string]bool{"docker": true, "docker-compose": true}
+
+// checkDocker warns when a service runs docker and no engine socket can be
+// found. It never runs docker. It is a warning, not a failure, because engines
+// (Colima, Podman, remote hosts, Windows named pipes) keep their socket in
+// places this can't know.
+func checkDocker(s config.Service, env preflightEnv, add func(svc, name string, st api.CheckStatus, msg, hint string)) {
+	if env.goos == "windows" {
+		return // a named pipe; not checkable without talking to it
+	}
+	uses := false
+	for _, prog := range commandPrograms(s.Command) {
+		if dockerPrograms[filepath.Base(prog)] {
+			uses = true
+		}
+	}
+	if !uses {
+		return
+	}
+	if h, ok := env.getenv("DOCKER_HOST"); ok && h != "" && !strings.HasPrefix(h, "unix://") {
+		return // a remote engine
+	}
+	var socks []string
+	if h, ok := env.getenv("DOCKER_HOST"); ok && strings.HasPrefix(h, "unix://") {
+		socks = append(socks, strings.TrimPrefix(h, "unix://"))
+	}
+	socks = append(socks, "/var/run/docker.sock")
+	if home, ok := env.getenv("HOME"); ok && home != "" {
+		socks = append(socks, filepath.Join(home, ".docker", "run", "docker.sock"), filepath.Join(home, ".colima", "default", "docker.sock"),
+			filepath.Join(home, ".orbstack", "run", "docker.sock"), filepath.Join(home, ".rd", "docker.sock"))
+	}
+	if x, ok := env.getenv("XDG_RUNTIME_DIR"); ok && x != "" {
+		socks = append(socks, filepath.Join(x, "docker.sock"))
+	}
+	for _, sock := range socks {
+		if _, err := env.stat(sock); err == nil {
+			add(s.Name, "docker", api.CheckOK, "a container engine socket exists ("+sock+")", "")
+			return
+		}
+	}
+	add(s.Name, "docker", api.CheckWarn, "no container engine socket found, so "+s.Name+" may not be able to reach Docker",
+		"start Docker Desktop (or your engine); this is a warning because engines keep their socket in different places")
+}
+
+// checkRemoteHost warns when a health probe targets another host that does not
+// resolve from here (offline, or a VPN that is not up). A name lookup only.
+func checkRemoteHost(ctx context.Context, s config.Service, env preflightEnv, add func(svc, name string, st api.CheckStatus, msg, hint string)) {
+	if env.resolve == nil || s.Health == nil {
+		return
+	}
+	var host string
+	switch s.Health.Type {
+	case config.HealthHTTP:
+		if u, err := url.Parse(s.Health.URL); err == nil {
+			host = u.Hostname()
+		}
+	case config.HealthTCP:
+		if h, _, err := net.SplitHostPort(s.Health.Address); err == nil {
+			host = h
+		}
+	}
+	if host == "" || host == "localhost" || net.ParseIP(host) != nil || strings.HasPrefix(host, "127.") {
+		return
+	}
+	if err := env.resolve(ctx, host); err != nil {
+		add(s.Name, "host", api.CheckWarn, fmt.Sprintf("%s's probe host %s does not resolve from here", s.Name, host),
+			"check your network or VPN; this is a warning because Kestrel only probes it")
 	}
 }
