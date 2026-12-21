@@ -71,6 +71,11 @@ the port. Kestrel never signals that process. For permission failures, use a por
 already allocated" (pattern `P035`), the holder is often another container, so the step is `docker ps --filter
 "publish=<port>"`; Kestrel never stops containers it didn't start.
 
+When the operating system can say who holds the port, Kestrel reads that at the moment of the failure (`lsof` on
+macOS and Linux, `netstat` and `tasklist` on Windows; read-only, command name and PID only) and the title names it:
+"api could not start: port 5173 is already in use by node (pid 72853)". If the lookup isn't possible (tool missing,
+another user's process, a timeout) the generic text is used. Kestrel never signals that process.
+
 A readiness probe that passed *before* the bind failure was answered by whatever already holds the port, not by the
 service. The hypothesis cites it as such ("probe passed, but the port was already held by another process") and says
 so in its explanation; `K003` does not fire for that service.

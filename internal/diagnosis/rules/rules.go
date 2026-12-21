@@ -87,6 +87,19 @@ func (r PortConflict) Evaluate(c *Context) []api.Hypothesis {
 					}
 				}
 				h.Confidence.Factors = factors
+			} else if bind.Attrs.HolderPID > 0 && bind.Attrs.PatternID != "P035-docker-port-allocated" {
+				// The operating system told us who holds it (read at the moment
+				// of the failure). Name it, so the user doesn't have to run lsof.
+				who := fmt.Sprintf("pid %d", bind.Attrs.HolderPID)
+				if bind.Attrs.HolderName != "" {
+					who = fmt.Sprintf("%s (pid %d)", bind.Attrs.HolderName, bind.Attrs.HolderPID)
+				}
+				h.Title = fmt.Sprintf("%s could not start: %s is already in use by %s", svc, portText, who)
+				h.Explanation = fmt.Sprintf("%s tried to listen on %s, and the operating system refused because %s already holds it. "+
+					"Kestrel did not start that process, so it leaves it alone.", svc, portText, who)
+				h.NextStep.Description = fmt.Sprintf("Stop %s yourself, or move %s to a free port. Kestrel never signals processes it didn't start.", who, svc)
+				factors = append(factors, fmt.Sprintf("the port was held by %s when the bind failed", who))
+				h.Confidence.Factors = factors
 			}
 			if falseReady {
 				h.Explanation += " Its readiness probe passed anyway, but that answer came from the process that holds the port, so it says nothing about " + svc + "."

@@ -224,6 +224,29 @@ func TestForeignProcessAnsweringTheProbeIsNotAHealthyStart(t *testing.T) {
 	}
 }
 
+func TestPortConflictNamesTheHolderWhenKnown(t *testing.T) {
+	s := newStream()
+	s.started(0, "api")
+	s.line(100, "api", "Error: listen EADDRINUSE: address already in use 127.0.0.1:5173")
+	s.evs[len(s.evs)-1].Attrs.HolderPID, s.evs[len(s.evs)-1].Attrs.HolderName = 72853, "node"
+	s.crash(120, "api", 1)
+	top := diagnose(t, api.Topology{Services: []api.ServiceTopology{{Name: "api"}}}, s)[0].Hypotheses[0]
+	if top.RuleID != "K001-port-conflict" || !strings.Contains(top.Title, "in use by node (pid 72853)") ||
+		!strings.Contains(top.NextStep.Description, "Kestrel never signals") || strings.Contains(top.NextStep.Command, "kill") {
+		t.Fatalf("title %q next %+v", top.Title, top.NextStep)
+	}
+}
+
+func TestPortConflictWithoutAHolderKeepsTheGenericText(t *testing.T) {
+	s := newStream()
+	s.line(100, "api", "Error: listen EADDRINUSE: address already in use 127.0.0.1:5173")
+	s.crash(120, "api", 1)
+	top := diagnose(t, api.Topology{Services: []api.ServiceTopology{{Name: "api"}}}, s)[0].Hypotheses[0]
+	if strings.Contains(top.Title, " by ") || !strings.Contains(top.Title, "port 5173 is already in use") {
+		t.Fatalf("title %q", top.Title)
+	}
+}
+
 func TestCrashAfterHealthyStart(t *testing.T) {
 	s := newStream()
 	s.started(0, "worker")
