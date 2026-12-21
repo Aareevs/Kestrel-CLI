@@ -841,3 +841,68 @@ func TestGunicornWorkerExitIsNotAContainerExit(t *testing.T) {
 		t.Fatalf("a real container exit must still match: %q", c.PatternID)
 	}
 }
+
+var apiOnDb = api.Topology{Services: []api.ServiceTopology{
+	{Name: "database", Ports: []int{5432}},
+	{Name: "api", DependsOn: []string{"database"}},
+}}
+
+// api declares a dependency on database, but it crashed with the very same error
+// as database and never tried to reach it. That is a shared cause, not
+// propagation: K002 must not blame database for it.
+func TestSameErrorInDependentIsNotBlamedOnTheDependency(t *testing.T) {
+	s := newStream()
+	s.started(0, "database")
+	s.started(1, "api")
+	s.line(100, "database", "Error: GetEnv.NoBoolean:  is not a boolean.")
+	s.crash(110, "database", 1)
+	s.line(200, "api", "Error: GetEnv.NoBoolean:  is not a boolean.")
+	s.crash(210, "api", 1)
+	d := diagnose(t, apiOnDb, s)[0]
+	for _, h := range d.Hypotheses {
+		if h.RuleID == "K002-dependency-down" {
+			t.Fatalf("api's failure is the same error, not a consequence of database: %s", ruleIDs(d))
+		}
+	}
+	if d.Incident.InitiatingKnown {
+		t.Fatalf("both services failed on their own; no single initiating failure: %s", d.Incident.InitiatingNote)
+	}
+}
+
+// A dependent that reports a missing module of its own is not a victim of its
+// dependency either.
+func TestMissingModuleInDependentIsItsOwnFailure(t *testing.T) {
+	s := newStream()
+	s.crash(100, "database", 1)
+	s.line(200, "api", "ModuleNotFoundError: No module named 'flask'")
+	s.crash(210, "api", 1)
+	d := diagnose(t, apiOnDb, s)[0]
+	for _, h := range d.Hypotheses {
+		if h.RuleID == "K002-dependency-down" {
+			t.Fatalf("a missing module is not caused by the database: %s", ruleIDs(d))
+		}
+	}
+}
+
+// The real thing still works: a dependent that is refused a connection to the
+// database is its victim, and K003 does not also list that victim as a
+// "crash after a healthy start" next to the root cause.
+func TestDependentRefusedConnectionStillBlamesDependencyAndK003StaysQuiet(t *testing.T) {
+	s := newStream()
+	s.started(0, "database")
+	s.ready(10, "database")
+	s.started(11, "api")
+	s.ready(20, "api")
+	s.crash(100, "database", 1)
+	s.line(200, "api", "dial tcp 127.0.0.1:5432: connect: connection refused")
+	s.crash(210, "api", 1)
+	d := diagnose(t, apiOnDb, s)[0]
+	if d.Hypotheses[0].RuleID != "K002-dependency-down" || d.Hypotheses[0].Services[0] != "database" {
+		t.Fatalf("top: %s", ruleIDs(d))
+	}
+	for _, h := range d.Hypotheses {
+		if h.RuleID == "K003-crash-after-start" && h.Services[0] == "api" {
+			t.Fatalf("K003 competes for the downstream symptom: %s", ruleIDs(d))
+		}
+	}
+}
