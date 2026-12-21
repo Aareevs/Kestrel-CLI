@@ -191,11 +191,11 @@ Windows-enabled pinned status table; an indexed event search.
 
 ---
 
-## v1.2.0 (2026-12, prepared)
+## v1.2.0 (2026-12-21, released)
 
 Scope chosen by the owner after a dogfooding round: all the dogfooding fixes, plus a preflight check, then (after
 a second look) the remaining small fixes, more preflight checks, a preflight schema and an opt-in `watch --preflight`.
-See [PROGRESS.md](PROGRESS.md#v120-prepared-not-released) for the PR list (#35-#56).
+See [PROGRESS.md](PROGRESS.md#v120-released-2026-12-21) for the PR list (#35-#61).
 
 Decisions:
 
@@ -207,8 +207,9 @@ Decisions:
 - **`init` proposes `python3`**; preflight tells a Windows user to use `python` or `py` when `python3` is missing.
 - **`exit_code -1` stays** (stable JSON) and is documented as "killed by a signal".
 - **A recognized line beats a generic error line** when diagnosis picks the cause.
-- **Releasing stays the owner's call.** No tag, release, tap push or publishing workflow without explicit go-ahead.
-- **CI mostly off** (`[skip ci]`), with two deliberate runs for Windows; one more before tagging.
+- **Releasing stayed the owner's call.** Prepared first (notes, changelog, snapshot, CI runs), tagged and published
+  only on the owner's go-ahead.
+- **CI mostly off** (`[skip ci]`), with deliberate runs for Windows and macOS, and a final one before tagging.
 
 Not in v1.2.0 (candidates for later): the composite GitHub Action; schemas for `inspect`, `sessions`, `status`; an
 indexed event search; a Windows pinned table; cross-session compare; `init` proposing a free port.

@@ -1,10 +1,11 @@
 # Progress
 
-## v1.2.0 (prepared, not released)
+## v1.2.0 (released 2026-12-21)
 
-Twenty-three pull requests (#35-#59 on GitHub; #52 and #58 were throwaway CI triggers, closed unmerged; #57 is the release prep), milestone v1.2.0,
-label `release: v1.2.0`. Merged to `main` with `[skip ci]` except two deliberate CI runs (below). Nothing is tagged
-or published; that waits for the owner. Changelog: [../CHANGELOG.md](../CHANGELOG.md). Notes: [releases/v1.2.0.md](releases/v1.2.0.md).
+Twenty-five pull requests (#35-#61 on GitHub; #52 and #58 were throwaway CI triggers, closed unmerged; #57 and #60 are release prep, #61 the final dating), milestone v1.2.0,
+label `release: v1.2.0`. Merged to `main` with `[skip ci]` except the deliberate CI runs (below). Prepared first
+(notes, changelog, a local snapshot, CI runs), then tagged and published on 2026-12-21 at the owner's go-ahead.
+Changelog: [../CHANGELOG.md](../CHANGELOG.md). Notes: [releases/v1.2.0.md](releases/v1.2.0.md).
 
 ### What was built
 
@@ -91,9 +92,13 @@ Two deliberate CI runs (the owner asked for the Windows one; macOS was then re-r
 ### Real check results
 
 - `gofmt -l .`: prints nothing.
-- `make check` (vet, test, race, build, cross-compiles): exit 0, run after #48. Since then, before each merge,
-  `go vet` and the targeted tests ran, and `make lint`, `GOOS=windows go vet ./internal/...` and the full
-  `go test ./...` ran before #56 (all passing). `make check` itself has not been re-run after #56.
+- `make check` (vet, test, race, build, cross-compiles): exit 0, re-run on the final `main` (as of #60) before the
+  release.
+- `make release-check`: configuration valid. `make release-snapshot`: all five platforms built (darwin and linux on
+  amd64 and arm64, windows amd64). The darwin/arm64 snapshot binary ran `preflight`, `schema preflight` and `run`,
+  and `scripts/install.sh` installed it from the snapshot archives with the checksum verified.
+- Before each merge: `go vet`, targeted tests, and for #56 and #59 also `make lint`, `GOOS=windows go vet
+  ./internal/...` and the full `go test ./...` (all passing).
 - `make lint`: clean with staticcheck 2026.2.2.
 - `GOOS=windows go vet ./internal/...`: exit 0.
 
