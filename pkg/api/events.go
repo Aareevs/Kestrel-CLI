@@ -88,6 +88,11 @@ type Attrs struct {
 	Truncated bool `json:"truncated,omitempty"`
 	// Requested is true when Kestrel itself asked the process to stop.
 	Requested bool `json:"requested,omitempty"`
+	// HolderPID and HolderName identify the process that was listening on
+	// Port when a port_bind_failed event was seen (read-only lookup; command
+	// name only). Both are zero when it could not be determined.
+	HolderPID  int    `json:"holder_pid,omitempty"`
+	HolderName string `json:"holder_name,omitempty"`
 }
 
 // Lines is how many lines of output an event stands for: a repeat summary
