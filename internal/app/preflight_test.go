@@ -245,3 +245,17 @@ func TestPreflightExecutableBit(t *testing.T) {
 		t.Errorf("b: %+v", c)
 	}
 }
+
+// `init` proposes python3, which Windows usually lacks; preflight says what to use.
+func TestPreflightSuggestsPythonWhenPython3IsMissing(t *testing.T) {
+	cfg := &config.Config{Services: []config.Service{{Name: "web", Command: "python3 manage.py runserver"}}}
+	r := runPreflight(context.Background(), cfg, "/p", testEnv([]string{"py"}, nil, nil, nil))
+	c := find(r, "web", "command")
+	if c == nil || c.Status != api.CheckFail || !strings.Contains(c.Hint, "py is on PATH") {
+		t.Fatalf("%+v", c)
+	}
+	r = runPreflight(context.Background(), cfg, "/p", testEnv(nil, nil, nil, nil))
+	if c := find(r, "web", "command"); c == nil || strings.Contains(c.Hint, "instead of python3") {
+		t.Fatalf("no alternative exists, so no suggestion: %+v", c)
+	}
+}

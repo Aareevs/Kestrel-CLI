@@ -231,7 +231,16 @@ func checkCommands(s config.Service, dir string, env preflightEnv, add func(svc,
 			continue
 		}
 		if p, err := env.lookPath(prog); err != nil {
-			add(s.Name, "command", api.CheckFail, fmt.Sprintf("%s is not on PATH", prog), "install it, or start Kestrel from a shell where it is on PATH")
+			hint := "install it, or start Kestrel from a shell where it is on PATH"
+			if prog == "python3" { // Windows (and some minimal images) have python or py instead
+				for _, alt := range []string{"python", "py"} {
+					if _, e := env.lookPath(alt); e == nil {
+						hint = fmt.Sprintf("%s is on PATH: use it in this service's command instead of python3", alt)
+						break
+					}
+				}
+			}
+			add(s.Name, "command", api.CheckFail, fmt.Sprintf("%s is not on PATH", prog), hint)
 		} else {
 			add(s.Name, "command", api.CheckOK, fmt.Sprintf("%s found (%s)", prog, p), "")
 		}
