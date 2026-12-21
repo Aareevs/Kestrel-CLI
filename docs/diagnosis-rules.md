@@ -71,6 +71,10 @@ the port. Kestrel never signals that process. For permission failures, use a por
 already allocated" (pattern `P035`), the holder is often another container, so the step is `docker ps --filter
 "publish=<port>"`; Kestrel never stops containers it didn't start.
 
+A readiness probe that passed *before* the bind failure was answered by whatever already holds the port, not by the
+service. The hypothesis cites it as such ("probe passed, but the port was already held by another process") and says
+so in its explanation; `K003` does not fire for that service.
+
 When the port is known and another service **of the same session** is known to listen on it (it announced it, or
 `kestrel.yaml` gives it that port), the title says so ("admin could not start: port 3000 is already in use by
 web"), the explanation doesn't claim an unknown process holds it, that service's listening line is cited, and the
@@ -97,7 +101,8 @@ earlier, because then it's a symptom, not the start.
 
 ### `K003-crash-after-start`
 
-**Detects:** a service that had passed its readiness probe later crashed.
+**Detects:** a service that had passed its readiness probe later crashed. It does not fire for a service that
+reported a port bind failure first: that "ready" came from the port's other holder (see `K001`).
 
 **Evidence:** the readiness success (it was healthy), the most telling error line just before the exit, and the
 exit itself.
