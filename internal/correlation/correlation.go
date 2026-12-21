@@ -127,10 +127,22 @@ func Correlate(events []api.Event, g *graph.Graph, window time.Duration) []*Inci
 	}
 	var all []*Incident
 	var cur *Incident
+	// crashed is true from a service's crash until it is started again. A
+	// readiness failure reported for a service that is already known dead is
+	// an echo of that crash: it may join an incident that is still open, but it
+	// never starts a new one (it would only repeat the crash's incident).
+	crashed := map[string]bool{}
 	for _, e := range events {
+		switch e.Type {
+		case api.EventProcessStarted:
+			delete(crashed, e.ServiceID)
+		case api.EventProcessCrashed:
+			crashed[e.ServiceID] = true
+		}
 		if !IsAnomaly(e) {
 			continue
 		}
+		echo := crashed[e.ServiceID] && (e.Type == api.EventStartupTimeout || e.Type == api.EventProbeFailed)
 		if cur != nil && begin(e).Sub(cur.last) <= window {
 			strong := cur.strongLink(e, g)
 			if strong || begin(e).Sub(cur.Anomalies[0].Time) <= window {
@@ -140,6 +152,9 @@ func Correlate(events []api.Event, g *graph.Graph, window time.Duration) []*Inci
 				cur.add(e)
 				continue
 			}
+		}
+		if echo {
+			continue
 		}
 		cur = &Incident{ByService: map[string][]api.Event{}, First: map[string]api.Event{}}
 		cur.add(e)
