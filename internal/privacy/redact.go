@@ -45,6 +45,11 @@ var builtin = []rule{
 	{"slack-token", regexp.MustCompile(`\bxox[abposr]-[A-Za-z0-9-]{10,}`), 0},
 	{"aws-access-key", regexp.MustCompile(`\b(?:AKIA|ASIA)[0-9A-Z]{16}\b`), 0},
 	{"google-api-key", regexp.MustCompile(`\bAIza[0-9A-Za-z_-]{35}`), 0},
+	// Incoming-webhook URLs: the path is the secret.
+	{"webhook-url", regexp.MustCompile(`https://hooks\.slack\.com/(?:services|workflows|triggers)/[A-Za-z0-9/_-]+`), 0},
+	{"webhook-url", regexp.MustCompile(`https://(?:discord|discordapp)\.com/api/webhooks/\d+/[A-Za-z0-9._-]+`), 0},
+	// An interactive prompt that echoed what was typed: "Password for user x: …".
+	{"secret", regexp.MustCompile(`(?i)(\bpassword for [^\s:=]+(?: [^\s:=]+)?\s*:\s*)(\S+)`), 1},
 	{"bearer", regexp.MustCompile(`(?i)\b(bearer\s+)[A-Za-z0-9._~+/=-]{8,}`), 1},
 	{"basic-auth", regexp.MustCompile(`(?i)\b(basic\s+)[A-Za-z0-9+/]{8,}={0,2}`), 1},
 	// Header lines: "Authorization: …", "Cookie: …", "Set-Cookie: …", "X-Api-Key: …".
@@ -57,7 +62,10 @@ var builtin = []rule{
 	// Upper case only, so ordinary words and code identifiers are left alone.
 	{"secret", regexp.MustCompile(`(\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*_KEY["']?\s*[:=]\s*["']?)([^\s"',;&}]+)`), 1},
 	// key=value / key: value / "key": "value" pairs with secret-sounding keys.
-	{"secret", regexp.MustCompile(`(?i)((?:^|[^A-Za-z0-9])["']?[A-Za-z0-9_.-]*(?:password|passwd|pwd|secret[_-]?key|secret|token|api[_-]?key|apikey|access[_-]?key|private[_-]?key|client[_-]?secret|credentials?)["']?\s*[:=]\s*["']?)([^\s"',;&}]+)`), 1},
+	{"secret", regexp.MustCompile(`(?i)((?:^|[^A-Za-z0-9])["']?[A-Za-z0-9_.-]*(?:password|passwd|pwd|passphrase|[_.-]pass|secret[_-]?key|secret|token|api[_-]?key|apikey|access[_-]?key|private[_-]?key|client[_-]?secret|credentials?)["']?\s*[:=]\s*["']?)([^\s"',;&}]+)`), 1},
+	// A key that is just "pass" (pass=…, "pass": …). Not "bypass" or "compass":
+	// the character before it must not be a letter or digit.
+	{"secret", regexp.MustCompile(`(?i)((?:^|[^A-Za-z0-9])["']?pass["']?\s*[:=]\s*["']?)([^\s"',;&}]+)`), 1},
 }
 
 // Redactor removes secrets from strings. It is safe for concurrent use.
@@ -120,6 +128,11 @@ func (r *Redactor) Redact(s string) string {
 type Stream struct {
 	r     *Redactor
 	inKey bool
+	// secretField is true when the previous line was just the name of a
+	// secret-looking field. Pydantic prints a validation error as the field
+	// name on one line and "[… input_value='x' …]" on the next, so the value
+	// on that next line is the secret.
+	secretField bool
 }
 
 // NewStream returns a line redactor backed by r.
@@ -130,8 +143,19 @@ var (
 	keyEndRe   = regexp.MustCompile(`-----END [A-Z0-9 ]*PRIVATE KEY-----`)
 )
 
+var (
+	// A line that is only a field name such as "password" or "db.api_key".
+	secretFieldRe = regexp.MustCompile(`(?i)^\s*[A-Za-z0-9_.\[\]-]*(?:password|passwd|pwd|passphrase|pass|secret|token|api[_-]?key|apikey|access[_-]?key|private[_-]?key|credentials?|_key)[A-Za-z0-9_.\[\]-]*\s*$`)
+	inputValueRe  = regexp.MustCompile(`(\binput_value=)('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|[^,\]\s]+)`)
+)
+
 // Line redacts a single line.
 func (s *Stream) Line(line string) string {
+	prevSecret := s.secretField
+	s.secretField = !s.inKey && secretFieldRe.MatchString(line)
+	if prevSecret && inputValueRe.MatchString(line) {
+		line = inputValueRe.ReplaceAllString(line, "${1}"+placeholder("secret"))
+	}
 	if s.inKey {
 		if loc := keyEndRe.FindStringIndex(line); loc != nil {
 			s.inKey = false
