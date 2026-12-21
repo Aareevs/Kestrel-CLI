@@ -34,6 +34,10 @@ versions follow [Semantic Versioning](https://semver.org/). Details and evidence
   server is up. `P003` and `P004` match only real connection failures. (#56)
 - **Diagnosis prefers a line a known pattern recognized** over a later generic error line as the cause. (#56)
 - **A repeat summary shows the last folded line.** (#44)
+- **A warning when a service's port is already in use before it starts**, naming the holder, and a note on the
+  ready line, since the probe may be answered by that other process. (#59)
+- **npm, pnpm and yarn "missing script"** and a missing `package.json` are recognized (P047, P048), so the diagnosis
+  names the real reason instead of npm's "Did you mean" advice. (#59)
 - **A probe answered by another process** no longer reads as a healthy start of a service that died; the live line
   and the pinned table say so. (#55)
 - **`exit_code` is `-1` when a process is killed by a signal**, and `signal` names it. This was already the case
