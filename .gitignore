@@ -10,3 +10,5 @@ coverage.*
 /kestrel.yaml
 /.kestrel.yaml
 /docs/assets/demo/bin/
+
+# final cross-platform CI check (throwaway branch)
